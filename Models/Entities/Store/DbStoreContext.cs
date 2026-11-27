@@ -1,0 +1,380 @@
+﻿using System;
+using System.Collections.Generic;
+using Microsoft.EntityFrameworkCore;
+
+namespace HsqvLogistica.Models.Entities.Store;
+
+public partial class DbStoreContext : DbContext
+{
+    public DbStoreContext()
+    {
+    }
+
+    public DbStoreContext(DbContextOptions<DbStoreContext> options)
+        : base(options)
+    {
+    }
+
+    public virtual DbSet<Almacen> Almacens { get; set; }
+
+    public virtual DbSet<Articulo> Articulos { get; set; }
+
+    public virtual DbSet<Configuracion> Configuracions { get; set; }
+
+    public virtual DbSet<GarantiaDetalle> GarantiaDetalles { get; set; }
+
+    public virtual DbSet<GarantiaFactura> GarantiaFacturas { get; set; }
+
+    public virtual DbSet<GarantiaFacturaDetalle> GarantiaFacturaDetalles { get; set; }
+
+    public virtual DbSet<Garantium> Garantia { get; set; }
+
+    public virtual DbSet<Linea> Lineas { get; set; }
+
+    public virtual DbSet<Motivo> Motivos { get; set; }
+
+    public virtual DbSet<Movimiento> Movimientos { get; set; }
+
+    public virtual DbSet<MovimientoDetalle> MovimientoDetalles { get; set; }
+
+    public virtual DbSet<Pedido> Pedidos { get; set; }
+
+    public virtual DbSet<PedidoDetalle> PedidoDetalles { get; set; }
+
+    public virtual DbSet<TipoUsuario> TipoUsuarios { get; set; }
+
+    public virtual DbSet<Usuario> Usuarios { get; set; }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
+        => optionsBuilder.UseSqlServer("Data Source=DbStore.mssql.somee.com; Trusted_Connection=false; TrustServerCertificate=True; Initial Catalog=DbStore;user id=adminEbueno81; pwd=ACEace11");
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Almacen>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Almacen__3214EC07DAF2A424");
+
+            entity.ToTable("Almacen");
+
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(50)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<Articulo>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Articulo__3214EC07953AB1D3");
+
+            entity.ToTable("Articulo");
+
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.Codigo)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(150)
+                .IsUnicode(false);
+            entity.Property(e => e.Detalles)
+                .HasMaxLength(500)
+                .IsUnicode(false);
+            entity.Property(e => e.FechaCreacion).HasColumnType("datetime");
+            entity.Property(e => e.FechaModifica).HasColumnType("datetime");
+            entity.Property(e => e.PrecioMn).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.PrecioUs).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.RutaImagen)
+                .HasMaxLength(255)
+                .IsUnicode(false);
+            entity.Property(e => e.Stock).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.StockFijo).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.UsuaCreacion)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.UsuaModifica)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+
+            entity.HasOne(d => d.IdLineaNavigation).WithMany(p => p.Articulos)
+                .HasForeignKey(d => d.IdLinea)
+                .HasConstraintName("FK_Articulo_Linea");
+        });
+
+        modelBuilder.Entity<Configuracion>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Configur__3214EC07A89A1544");
+
+            entity.ToTable("Configuracion");
+
+            entity.HasIndex(e => e.Codigo, "IX_Configuracion_Codigo").IsUnique();
+
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.Codigo)
+                .HasMaxLength(50)
+                .IsUnicode(false);
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(200)
+                .IsUnicode(false);
+            entity.Property(e => e.FechaCreacion)
+                .HasDefaultValueSql("(getdate())")
+                .HasColumnType("datetime");
+            entity.Property(e => e.FechaModifica).HasColumnType("datetime");
+            entity.Property(e => e.UsuaCreacion)
+                .HasMaxLength(30)
+                .IsUnicode(false);
+            entity.Property(e => e.UsuaModifica)
+                .HasMaxLength(30)
+                .IsUnicode(false);
+            entity.Property(e => e.Valor)
+                .HasMaxLength(500)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<GarantiaDetalle>(entity =>
+        {
+            entity.ToTable("GarantiaDetalle");
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.Detalles)
+                .HasMaxLength(250)
+                .IsUnicode(false);
+
+            entity.HasOne(d => d.IdArticuloNavigation).WithMany(p => p.GarantiaDetalles)
+                .HasForeignKey(d => d.IdArticulo)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GarantiaDetalle_Articulo");
+        });
+
+        modelBuilder.Entity<GarantiaFactura>(entity =>
+        {
+            entity.ToTable("GarantiaFactura");
+
+            entity.HasIndex(e => e.NroFactura, "UX_GarantiaFactura_NroFactura").IsUnique();
+
+            entity.Property(e => e.Estado)
+                .HasMaxLength(1)
+                .IsUnicode(false)
+                .HasDefaultValue("R")
+                .IsFixedLength();
+            entity.Property(e => e.FechaCreacion).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.ImporteTotal).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Moneda)
+                .HasMaxLength(2)
+                .IsUnicode(false)
+                .HasDefaultValue("MN")
+                .IsFixedLength();
+            entity.Property(e => e.NroFactura).HasMaxLength(40);
+            entity.Property(e => e.Observaciones).HasMaxLength(500);
+            entity.Property(e => e.UsuaCreacion).HasMaxLength(100);
+            entity.Property(e => e.UsuaModifica).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<GarantiaFacturaDetalle>(entity =>
+        {
+            entity.ToTable("GarantiaFacturaDetalle");
+
+            entity.HasIndex(e => e.IdFactura, "IX_GarantiaFacturaDetalle_Factura");
+
+            entity.HasIndex(e => new { e.IdGarantia, e.ClaveFacturacionActiva }, "UX_GarantiaFacturaDetalle_Activo").IsUnique();
+
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.ClaveFacturacionActiva).HasComputedColumnSql("(case when [Activo]=(1) then (0) else [Id] end)", true);
+            entity.Property(e => e.ImporteServicio).HasColumnType("decimal(18, 2)");
+
+            entity.HasOne(d => d.IdFacturaNavigation).WithMany(p => p.GarantiaFacturaDetalles)
+                .HasForeignKey(d => d.IdFactura)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GarantiaFacturaDetalle_Factura");
+
+            entity.HasOne(d => d.IdGarantiaNavigation).WithMany(p => p.GarantiaFacturaDetalles)
+                .HasForeignKey(d => d.IdGarantia)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_GarantiaFacturaDetalle_Garantia");
+        });
+
+        modelBuilder.Entity<Garantium>(entity =>
+        {
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.Cliente).HasMaxLength(300);
+            entity.Property(e => e.CostoServicio).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.Detalles)
+                .HasMaxLength(250)
+                .IsUnicode(false);
+            entity.Property(e => e.EmpServ).HasMaxLength(200);
+            entity.Property(e => e.FechaCreacion).HasColumnType("datetime");
+            entity.Property(e => e.FechaModifica).HasColumnType("datetime");
+            entity.Property(e => e.Moneda)
+                .HasMaxLength(2)
+                .IsUnicode(false)
+                .IsFixedLength();
+            entity.Property(e => e.NroGuia)
+                .HasMaxLength(10)
+                .IsFixedLength();
+            entity.Property(e => e.NroOrden).HasMaxLength(20);
+            entity.Property(e => e.NroSerie)
+                .HasMaxLength(10)
+                .IsFixedLength();
+            entity.Property(e => e.UsuaCreacion)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.UsuaModifica)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<Linea>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Linea__3214EC071830FA29");
+
+            entity.ToTable("Linea");
+
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<Motivo>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Motivo__3214EC077CE6925A");
+
+            entity.ToTable("Motivo");
+
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(50)
+                .IsUnicode(false);
+            entity.Property(e => e.TipoMov)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<Movimiento>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Movimien__3214EC07E628E668");
+
+            entity.ToTable("Movimiento");
+
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.Cliente).HasMaxLength(300);
+            entity.Property(e => e.Detalles)
+                .HasMaxLength(500)
+                .IsUnicode(false);
+            entity.Property(e => e.FechaCreacion).HasColumnType("datetime");
+            entity.Property(e => e.FechaModifica).HasColumnType("datetime");
+            entity.Property(e => e.NroGuia)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.SerieGuia)
+                .HasMaxLength(5)
+                .IsUnicode(false);
+            entity.Property(e => e.UsuaCreacion)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.UsuaModifica)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+
+            entity.HasOne(d => d.IdMotivoNavigation).WithMany(p => p.Movimientos)
+                .HasForeignKey(d => d.IdMotivo)
+                .HasConstraintName("FK_Movimiento_Motivo");
+        });
+
+        modelBuilder.Entity<MovimientoDetalle>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Movimien__3214EC07F13319ED");
+
+            entity.ToTable("MovimientoDetalle");
+
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.PrecioMn).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.PrecioUs).HasColumnType("decimal(10, 2)");
+
+            entity.HasOne(d => d.IdArticuloNavigation).WithMany(p => p.MovimientoDetalles)
+                .HasForeignKey(d => d.IdArticulo)
+                .HasConstraintName("FK_MovimientoDetalle_Articulo");
+
+            entity.HasOne(d => d.IdMovNavigation).WithMany(p => p.MovimientoDetalles)
+                .HasForeignKey(d => d.IdMov)
+                .HasConstraintName("FK_MovimientoDetalle_Movimiento");
+        });
+
+        modelBuilder.Entity<Pedido>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Pedido__3214EC07AD688CE3");
+
+            entity.ToTable("Pedido");
+
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.Cliente).HasMaxLength(300);
+            entity.Property(e => e.Detalles)
+                .HasMaxLength(500)
+                .IsUnicode(false);
+            entity.Property(e => e.Direccion)
+                .HasMaxLength(500)
+                .IsUnicode(false);
+            entity.Property(e => e.FechaCreacion).HasColumnType("datetime");
+            entity.Property(e => e.FechaModifica).HasColumnType("datetime");
+            entity.Property(e => e.UsuaCreacion)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.UsuaModifica)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<PedidoDetalle>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__PedidoDe__3214EC07477B5464");
+
+            entity.ToTable("PedidoDetalle");
+
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.PrecioMn).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.PrecioUs).HasColumnType("decimal(10, 2)");
+
+            entity.HasOne(d => d.IdArticuloNavigation).WithMany(p => p.PedidoDetalles)
+                .HasForeignKey(d => d.IdArticulo)
+                .HasConstraintName("FK_PedidoDetalle_Articulo");
+
+            entity.HasOne(d => d.IdPedidoNavigation).WithMany(p => p.PedidoDetalles)
+                .HasForeignKey(d => d.IdPedido)
+                .HasConstraintName("FK_PedidoDetalle_Pedido");
+        });
+
+        modelBuilder.Entity<TipoUsuario>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__TipoUsua__3214EC0776D6179D");
+
+            entity.ToTable("TipoUsuario");
+
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<Usuario>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Usuario__3214EC070FA055A8");
+
+            entity.ToTable("Usuario");
+
+            entity.Property(e => e.Clave)
+                .HasMaxLength(10)
+                .IsUnicode(false);
+            entity.Property(e => e.Correo).HasMaxLength(50);
+            entity.Property(e => e.Nombres).HasMaxLength(100);
+            entity.Property(e => e.Usuario1)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasColumnName("Usuario");
+
+            entity.HasOne(d => d.IdTipoNavigation).WithMany(p => p.Usuarios)
+                .HasForeignKey(d => d.IdTipo)
+                .HasConstraintName("FK_Usuario_TipoUsuario");
+        });
+
+        OnModelCreatingPartial(modelBuilder);
+    }
+
+    partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
+}

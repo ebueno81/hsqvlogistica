@@ -4,7 +4,6 @@
 @using HsqvLogistica.Components.Pages.Components
 @using HsqvLogistica.Helpers
 @using HsqvLogistica.Integrations.Models
-@using HsqvLogistica.Models.DTOs.Garantia
 @using HsqvLogistica.Models.DTOs.Garantias
 @using HsqvLogistica.Models.DTOs.Clientes
 @using HsqvLogistica.Services.Interfaces
@@ -14,18 +13,46 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject IUserSessionService UserSession
+@inject ILogger<GarantiaNuevo> Logger
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6">
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-6">
 
     <MudPaper Elevation="3" Class="pa-6 rounded-lg">
 
-        <!-- ================= HEADER ================= -->
-        <MudText Typo="Typo.h5" Class="mb-4">
-            📦 Nueva Garantía
+        <!-- ENCABEZADO -->
+        <MudStack Row="true"
+                  AlignItems="AlignItems.Center"
+                  Spacing="2"
+                  Class="mb-4">
+
+            <MudIcon Icon="@Icons.Material.Filled.AssignmentReturn"
+                     Color="Color.Primary"
+                     Size="Size.Large" />
+
+            <MudText Typo="Typo.h5">
+                Nueva Garantía
+            </MudText>
+
+        </MudStack>
+
+        <!-- DATOS DE LA ORDEN -->
+        <MudText Typo="Typo.subtitle1" Class="mb-3">
+            Datos de la Orden
         </MudText>
 
-        <!-- ================= CABECERA ================= -->
         <MudGrid Spacing="3">
+
+            <MudItem xs="12" md="6">
+                <MudTextField T="string"
+                              Label="Número de Orden"
+                              @bind-Value="_nroOrden"
+                              Required="true"
+                              RequiredError="Debe ingresar el número de orden"
+                              MaxLength="60"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Disabled="_saving" />
+            </MudItem>
 
             <MudItem xs="12" md="6">
                 <ClienteAutoComplete Value="_clienteSeleccionado"
@@ -33,6 +60,46 @@
             </MudItem>
 
             <MudItem xs="12" md="6">
+                <MudNumericField T="decimal?"
+                                 Label="Costo del Servicio"
+                                 @bind-Value="_costoServicio"
+                                 Min="0"
+                                 Adornment="Adornment.Start"
+                                 AdornmentText="S/"
+                                 Variant="Variant.Outlined"
+                                 Margin="Margin.Dense"
+                                 Disabled="_saving"
+                                 HelperText="Puede registrarse posteriormente" />
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudTextField T="string"
+                              Label="Moneda"
+                              Value="@("Soles (MN)")"
+                              ReadOnly="true"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+            </MudItem>
+
+        </MudGrid>
+
+        <MudDivider Class="my-5" />
+
+        <!-- INFORMACION DEL DESPACHO -->
+        <MudText Typo="Typo.subtitle1" Class="mb-2">
+            Información de Despacho
+        </MudText>
+
+        <MudText Typo="Typo.body2"
+                 Color="Color.Secondary"
+                 Class="mb-4">
+            Estos datos podrán completarse posteriormente
+            cuando se realice el despacho.
+        </MudText>
+
+        <MudGrid Spacing="3">
+
+            <MudItem xs="12" md="12">
                 <EmpresaServicioSelect Value="_empServSeleccionado"
                                        ValueChanged="OnEmpServChanged" />
             </MudItem>
@@ -40,67 +107,84 @@
             <MudItem xs="12" md="3">
                 <MudDatePicker Label="Fecha Despacho"
                                @bind-Date="_fechaDespacho"
-                               Variant="Variant.Outlined" />
+                               Clearable="true"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Disabled="_saving" />
             </MudItem>
 
             <MudItem xs="12" md="3">
                 <MudDatePicker Label="Fecha Entrega"
                                @bind-Date="_fechaEntrega"
-                               Variant="Variant.Outlined" />
+                               Clearable="true"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Disabled="_saving" />
             </MudItem>
 
             <MudItem xs="12" md="3">
-                <MudTextField Label="Número de Serie"
+                <MudTextField T="string"
+                              Label="Número de Serie"
                               @bind-Value="_nroSerie"
-                              Variant="Variant.Outlined"
                               MaxLength="10"
-                              Counter="10" />
+                              Counter="10"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Disabled="_saving" />
             </MudItem>
 
             <MudItem xs="12" md="3">
-                <MudTextField Label="Número de Guía"
+                <MudTextField T="string"
+                              Label="Número de Guía"
                               @bind-Value="_nroGuia"
-                              Variant="Variant.Outlined"
                               MaxLength="10"
-                              Counter="10" />
-            </MudItem>
-
-            <MudItem xs="12" md="6">
-                <MudTextField Label="Observaciones"
-                              @bind-Value="_detalles"
+                              Counter="10"
                               Variant="Variant.Outlined"
-                              Lines="3" />
+                              Margin="Margin.Dense"
+                              Disabled="_saving" />
             </MudItem>
 
         </MudGrid>
 
         <MudDivider Class="my-5" />
 
-        <!-- ================= DETALLE ================= -->
-        <MudText Typo="Typo.subtitle1" Class="mb-2">
-            🧩 Artículos en Garantía
-        </MudText>
+        <!-- OBSERVACIONES -->
+        <MudGrid Spacing="3">
 
-        <GarantiaDetalleGrid @ref="_detalleGrid" />
+            <MudItem xs="12">
+                <MudTextField T="string"
+                              Label="Observaciones"
+                              @bind-Value="_detalles"
+                              Variant="Variant.Outlined"
+                              Lines="3"
+                              Disabled="_saving" />
+            </MudItem>
+
+        </MudGrid>
 
         <MudDivider Class="my-5" />
 
-        <!-- ================= ACCIONES ================= -->
-        <MudStack Direction="Row" Spacing="2">
+        <!-- ACCIONES -->
+        <MudStack Spacing="2">
 
             <MudButton Variant="Variant.Filled"
                        Color="Color.Info"
                        StartIcon="@Icons.Material.Filled.Save"
+                       FullWidth="true"
                        Disabled="_saving"
                        OnClick="Guardar">
 
-                @(_saving ? "Guardando..." : "Guardar Garantía")
+                @(_saving
+                                ? "Guardando..."
+                                : "Guardar Garantía")
 
             </MudButton>
 
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Secondary"
                        StartIcon="@Icons.Material.Filled.Close"
+                       FullWidth="true"
+                       Disabled="_saving"
                        OnClick="@(() => Navigation.NavigateTo("/garantias"))">
 
                 Cancelar
@@ -115,22 +199,37 @@
 
 @code {
 
-    // ===================== CABECERA =====================
-    ClientePedidoDto? _clienteSeleccionado;
-    EmpServLookupDto? _empServSeleccionado;
+    // =====================================
+    // DATOS DE LA ORDEN
+    // =====================================
 
-    int? _idCliente;
-    int? _idEmpServ;
-    string? _nroSerie;
-    string? _nroGuia;
+    private ClientePedidoDto? _clienteSeleccionado;
+    private EmpServLookupDto? _empServSeleccionado;
 
-    DateTime? _fechaDespacho;
-    DateTime? _fechaEntrega;
-    string? _detalles;
+    private int? _idCliente;
+    private int? _idEmpServ;
 
-    bool _saving = false;
+    private string? _nroOrden;
+    private decimal? _costoServicio;
 
-    GarantiaDetalleGrid? _detalleGrid;
+    private const string MonedaDefault = "MN";
+
+    // =====================================
+    // DESPACHO
+    // =====================================
+
+    private DateTime? _fechaDespacho;
+    private DateTime? _fechaEntrega;
+
+    private string? _nroSerie;
+    private string? _nroGuia;
+    private string? _detalles;
+
+    private bool _saving;
+
+    // =====================================
+    // INICIALIZACION
+    // =====================================
 
     protected override async Task OnInitializedAsync()
     {
@@ -139,129 +238,166 @@
         if (!IsAuthorized)
             return;
 
-        var hoy = DateTime.Today;
-        _fechaDespacho = hoy;
-        _fechaEntrega = hoy;
-        _nroGuia="00000000";
-        _nroSerie = "0000";
+        // Se inicia sin datos de despacho.
+        // DORO los completara cuando corresponda.
+
+        _fechaDespacho = null;
+        _fechaEntrega = null;
+
+        _nroSerie = null;
+        _nroGuia = null;
+
+        _costoServicio = null;
     }
 
-    // ===================== EVENTOS =====================
-    void OnClienteChanged(ClientePedidoDto? cliente)
+    // =====================================
+    // SELECCION DE CLIENTE
+    // =====================================
+
+    private void OnClienteChanged(
+        ClientePedidoDto? cliente)
     {
         _clienteSeleccionado = cliente;
         _idCliente = cliente?.IdCliente;
     }
 
-    void OnEmpServChanged(EmpServLookupDto? emp)
+    // =====================================
+    // SELECCION DE TRANSPORTISTA
+    // =====================================
+
+    private void OnEmpServChanged(
+        EmpServLookupDto? empresa)
     {
-        _empServSeleccionado = emp;
-        _idEmpServ = emp?.IdEmpServ;
+        _empServSeleccionado = empresa;
+        _idEmpServ = empresa?.IdEmpServ;
     }
 
-    // ===================== GUARDAR =====================
-    async Task Guardar()
+    // =====================================
+    // GUARDAR GARANTIA
+    // =====================================
+
+    private async Task Guardar()
     {
-        if (_saving) return;
+        if (_saving)
+            return;
+
         _saving = true;
 
         try
         {
-            // -------- VALIDACIONES --------
-            if (_idCliente is null)
+            // VALIDAR NUMERO DE ORDEN
+            if (string.IsNullOrWhiteSpace(_nroOrden))
             {
-                Snackbar.Add("Debe seleccionar un cliente", Severity.Warning);
+                Snackbar.Add(
+                    "Debe ingresar el número de orden.",
+                    Severity.Warning);
                 return;
             }
 
-            if (_idEmpServ is null)
+            // VALIDAR CLIENTE
+            if (_idCliente is null ||
+                _clienteSeleccionado is null)
             {
-                Snackbar.Add("Debe seleccionar la empresa de transporte", Severity.Warning);
+                Snackbar.Add(
+                    "Debe seleccionar un cliente.",
+                    Severity.Warning);
                 return;
             }
 
-            var detalles = _detalleGrid?.GetDetalles() ?? new();
-
-            if (!detalles.Any())
+            // VALIDAR COSTO
+            if (_costoServicio.HasValue &&
+                _costoServicio.Value < 0)
             {
-                Snackbar.Add("Debe agregar al menos un artículo", Severity.Warning);
+                Snackbar.Add(
+                    "El costo del servicio no puede ser negativo.",
+                    Severity.Warning);
                 return;
             }
 
-            if (TieneArticulosVacios(detalles))
+            // VALIDAR FECHAS CUANDO SE INFORMEN
+            if (_fechaDespacho.HasValue &&
+                _fechaEntrega.HasValue &&
+                _fechaEntrega.Value.Date <
+                _fechaDespacho.Value.Date)
             {
-                Snackbar.Add("Existen artículos sin seleccionar", Severity.Warning);
+                Snackbar.Add(
+                    "La fecha de entrega no puede ser anterior a la fecha de despacho.",
+                    Severity.Warning);
                 return;
             }
 
-            if (TieneCantidadesInvalidas(detalles))
+            // VALIDAR USUARIO
+            var usuario = UserSession.UsuarioActual?.Usuario;
+
+            if (string.IsNullOrWhiteSpace(usuario))
             {
-                Snackbar.Add("Existen artículos con cantidad inválida", Severity.Warning);
+                Snackbar.Add(
+                    "No se encontró una sesión de usuario válida.",
+                    Severity.Error);
                 return;
             }
 
-            if (TieneArticulosRepetidos(detalles))
-            {
-                Snackbar.Add("Existen artículos repetidos en el detalle", Severity.Warning);
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(_nroSerie))
-            {
-                Snackbar.Add("Debe ingresar el número de serie", Severity.Warning);
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(_nroGuia))
-            {
-                Snackbar.Add("Debe ingresar el número de guía", Severity.Warning);
-                return;
-            }
-
-            // -------- DTO --------
+            // CONSTRUIR DTO
             var dto = new GarantiaCreateDto
             {
+                NroOrden = TextHelper.Upper(
+                    _nroOrden.Trim()),
+
                 IdCliente = _idCliente.Value,
-                IdEmpServ = _idEmpServ.Value,
-                FechaDespacho = _fechaDespacho.HasValue
-                ? DateOnly.FromDateTime(_fechaDespacho.Value)
-                : null,
-                        FechaEntrega = _fechaEntrega.HasValue
-                ? DateOnly.FromDateTime(_fechaEntrega.Value)
-                : null,
                 Cliente = _clienteSeleccionado.Nombre,
-                EmpServ = _empServSeleccionado.Empresa,
-                NroSerie = TextHelper.Upper(_nroSerie),
-                NroGuia = TextHelper.Upper(_nroGuia),
+
+                IdEmpServ = _idEmpServ,
+                EmpServ = _empServSeleccionado?.Empresa,
+
+                CostoServicio = _costoServicio,
+                Moneda = MonedaDefault,
+
+                FechaDespacho = _fechaDespacho.HasValue
+                    ? DateOnly.FromDateTime(
+                        _fechaDespacho.Value)
+                    : null,
+
+                FechaEntrega = _fechaEntrega.HasValue
+                    ? DateOnly.FromDateTime(
+                        _fechaEntrega.Value)
+                    : null,
+
+                NroSerie = string.IsNullOrWhiteSpace(_nroSerie)
+                    ? null
+                    : TextHelper.Upper(_nroSerie.Trim()),
+
+                NroGuia = string.IsNullOrWhiteSpace(_nroGuia)
+                    ? null
+                    : TextHelper.Upper(_nroGuia.Trim()),
+
                 Detalles = _detalles,
-                GarantiaDetalles = detalles,   // 👈 nombre correcto
-                UsuaCreacion = UserSession.UsuarioActual.Usuario
+
+                UsuaCreacion = usuario
             };
 
+            // REGISTRAR SOLO CABECERA
             await GarantiaService.CreateAsync(dto);
 
-            Snackbar.Add("Garantía registrada correctamente", Severity.Success);
+            Snackbar.Add(
+                "Garantía registrada correctamente.",
+                Severity.Success);
+
             Navigation.NavigateTo("/garantias");
         }
-        catch
+        catch (Exception ex)
         {
-            Snackbar.Add("Error al registrar la garantía", Severity.Error);
+            Logger.LogError(
+                ex,
+                "Error al registrar garantía con orden {NroOrden}",
+                _nroOrden);
+
+            Snackbar.Add(
+                "No se pudo registrar la garantía. Revise los datos o consulte los registros del servidor.",
+                Severity.Error);
         }
         finally
         {
             _saving = false;
         }
     }
-
-    // ===================== VALIDADORES =====================
-    bool TieneArticulosVacios(List<GarantiaDetalleDto> detalles)
-        => detalles.Any(d => d.IdArticulo <= 0);
-
-    bool TieneCantidadesInvalidas(List<GarantiaDetalleDto> detalles)
-        => detalles.Any(d => d.Cantidad <= 0);
-
-    bool TieneArticulosRepetidos(List<GarantiaDetalleDto> detalles)
-        => detalles
-            .GroupBy(d => d.IdArticulo)
-            .Any(g => g.Count() > 1);
 }

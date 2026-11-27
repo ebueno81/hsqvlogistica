@@ -5,7 +5,7 @@ namespace HsqvLogistica.Models.DTOs.Garantias;
 public class GarantiaCreateDto
 {
     public int IdCliente { get; set; }
-    public int IdEmpServ { get; set; }
+    public int? IdEmpServ { get; set; }
 
     public DateOnly? FechaDespacho { get; set; }
     public DateOnly? FechaEntrega { get; set; }
@@ -17,7 +17,13 @@ public class GarantiaCreateDto
 
     public string? Detalles { get; set; }
 
-    public List<GarantiaDetalleDto> GarantiaDetalles { get; set; } = new();
+
+    public string? NroOrden { get; set; }
+
+    public decimal? CostoServicio { get; set; }
+
+    public string Moneda { get; set; } = "MN";
+
 
     public string UsuaCreacion { get; set; } = string.Empty;
 }

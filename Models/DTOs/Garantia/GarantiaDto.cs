@@ -25,5 +25,11 @@ public class GarantiaDto
     public string? UsuaModifica { get; set; }
     public DateTime? FechaModifica { get; set; }
 
-    public List<GarantiaDetalleDto> DetallesGarantia { get; set; } = new();
+
+    public string? NroOrden { get; set; }
+
+    public decimal? CostoServicio { get; set; }
+
+    public string Moneda { get; set; } = "MN";
+
 }

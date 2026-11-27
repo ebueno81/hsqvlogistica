@@ -67,75 +67,83 @@ public class ReporteRepository : IReporteRepository
         }
     }
 
+
     public async Task<List<ReporteGarantiaDto>> ObtenerReporteGarantiasAsync(
         ReporteGarantiaFilterDto filtro)
     {
-        var query = _context.GarantiaDetalles
+        // ====================================
+        // CONSULTAR CABECERA DE GARANTIAS
+        // ====================================
+        var query = _context.Garantia
             .AsNoTracking()
-            .Include(x => x.IdGarantiaNavigation)
-            .Include(x => x.IdArticuloNavigation)
-                .ThenInclude(x => x.IdLineaNavigation)
             .AsQueryable();
 
+        // ====================================
+        // FILTRO POR FECHA DE DESPACHO
+        // ====================================
         if (filtro.FechaDesde != null)
         {
+            var fechaDesde =
+                DateOnly.FromDateTime(filtro.FechaDesde);
+
             query = query.Where(x =>
-                x.IdGarantiaNavigation.FechaDespacho >=
-                DateOnly.FromDateTime(filtro.FechaDesde));
+                x.FechaDespacho >= fechaDesde);
         }
 
         if (filtro.FechaHasta != null)
         {
+            var fechaHasta =
+                DateOnly.FromDateTime(filtro.FechaHasta);
+
             query = query.Where(x =>
-                x.IdGarantiaNavigation.FechaDespacho <=
-                DateOnly.FromDateTime(filtro.FechaHasta));
+                x.FechaDespacho <= fechaHasta);
         }
 
+        // ====================================
+        // FILTRO POR ESTADO
+        // ====================================
         if (filtro.Estado.HasValue)
         {
             query = query.Where(x =>
-                x.IdGarantiaNavigation.Estado == filtro.Estado);
+                x.Estado == filtro.Estado.Value);
         }
 
+        // ====================================
+        // RESULTADO
+        // ====================================
         return await query
+            .OrderByDescending(x => x.Id)
             .Select(x => new ReporteGarantiaDto
             {
-                Numero = x.IdGarantiaNavigation.Id,
+                Numero = x.Id,
 
-                FechaDespacho = x.IdGarantiaNavigation.FechaDespacho,
+              //  NumeroOrden = x.NroOrden,
 
-                FechaEntrega = x.IdGarantiaNavigation.FechaEntrega,
+                FechaDespacho = x.FechaDespacho,
 
-                Cliente = x.IdGarantiaNavigation.Cliente,
+                FechaEntrega = x.FechaEntrega,
 
-                EmpresaServicio = x.IdGarantiaNavigation.EmpServ,
+                Cliente = x.Cliente,
 
-                NumeroSerie = x.IdGarantiaNavigation.NroSerie,
+                EmpresaServicio = x.EmpServ,
 
-                NumeroGuia = x.IdGarantiaNavigation.NroGuia,
+                NumeroSerie = x.NroSerie,
 
-                Observacion = x.IdGarantiaNavigation.Detalles,
+                NumeroGuia = x.NroGuia,
 
-                Estado = x.IdGarantiaNavigation.Estado
-                            ? "Cerrada"
-                            : "Pendiente",
+               // CostoServicio = x.CostoServicio,
 
-                CodigoArticulo = x.IdArticuloNavigation.Codigo,
+               // Moneda = x.Moneda ?? "MN",
 
-                Articulo = x.IdArticuloNavigation.Descripcion,
+                Observacion = x.Detalles,
 
-                Linea = x.IdArticuloNavigation
-                            .IdLineaNavigation
-                            .Descripcion,
-
-                Cantidad = x.Cantidad ?? 0,
-
-                DetalleArticulo = x.Detalles
+                Estado = x.Estado
+                    ? "Cerrada"
+                    : "Pendiente"
             })
-            .OrderBy(x => x.Numero)
-            .ThenBy(x => x.Articulo)
             .ToListAsync();
     }
+
 
     public async Task<List<ReporteSalidaDto>> ObtenerReporteSalidasAsync(
         ReporteKardexFilterDto filtro)

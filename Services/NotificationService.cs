@@ -95,22 +95,29 @@ namespace HsqvLogistica.Services
             // Lo implementaremos cuando hagamos la devolución.
         }
 
+
         public async Task NotificarGarantiaCreadaAsync(int idGarantia)
         {
-            var garantiaEntity = await _garantiaRepository.GetByIdAsync(idGarantia);
+            // 1. Obtener la garantia desde SQL Server
+            var garantiaEntity =
+                await _garantiaRepository.GetByIdAsync(idGarantia);
 
             if (garantiaEntity == null)
                 throw new Exception("No se encontró la garantía.");
 
-            // Entity -> DTO con detalles
-            var garantia = _garantiaMapper.MapToDetailDto(garantiaEntity);
+            // 2. Convertir entidad a DTO sin articulos
+            var garantia = _garantiaMapper.MapToDto(garantiaEntity);
 
-            var settings = await _configurationService.GetNotificationSettingsAsync();
+            // 3. Obtener configuracion de notificaciones
+            var settings =
+                await _configurationService.GetNotificationSettingsAsync();
 
+            // 4. Generar contenido HTML del correo
             var html = await _templateService.GarantiaCreadaAsync(
                 garantia,
                 settings);
 
+            // 5. Enviar correo
             await _emailService.SendAsync(
                 new[]
                 {
@@ -120,6 +127,7 @@ namespace HsqvLogistica.Services
                 html);
         }
 
+
         public async Task NotificarGarantiaCerradaAsync(int idGarantia)
         {
             var garantiaEntity = await _garantiaRepository.GetByIdAsync(idGarantia);
@@ -128,7 +136,7 @@ namespace HsqvLogistica.Services
                 throw new Exception("No se encontró la garantía.");
 
             // Entity -> DTO con detalle
-            var garantia = _garantiaMapper.MapToDetailDto(garantiaEntity);
+            var garantia = _garantiaMapper.MapToDto(garantiaEntity);
 
             var settings = await _configurationService.GetNotificationSettingsAsync();
 

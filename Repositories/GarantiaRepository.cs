@@ -1,4 +1,5 @@
-﻿using HsqvLogistica.Data;
+﻿
+using HsqvLogistica.Data;
 using HsqvLogistica.Models.Entities.Store;
 using HsqvLogistica.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -14,14 +15,19 @@ public class GarantiaRepository : IGarantiaRepository
         _context = context;
     }
 
+    // ==========================================
+    // OBTENER GARANTIA POR ID
+    // ==========================================
     public async Task<Garantium?> GetByIdAsync(int id)
     {
         return await _context.Garantia
-            .Include(g => g.GarantiaDetalles)
-                .ThenInclude(d => d.IdArticuloNavigation)
+            .AsNoTracking()
             .FirstOrDefaultAsync(g => g.Id == id);
     }
 
+    // ==========================================
+    // LISTADO Y BUSQUEDA PAGINADA
+    // ==========================================
     public async Task<(List<Garantium>, int)> SearchAsync(
         string? cliente,
         bool? estado,
@@ -31,30 +37,43 @@ public class GarantiaRepository : IGarantiaRepository
         int pageSize)
     {
         var query = _context.Garantia
-            .Include(g => g.GarantiaDetalles)
+            .AsNoTracking()
             .AsQueryable();
 
+        // FILTRO POR CLIENTE
         if (!string.IsNullOrWhiteSpace(cliente))
         {
-            query = query.Where(g => g.Cliente!.Contains(cliente));
+            query = query.Where(g =>
+                g.Cliente != null &&
+                g.Cliente.Contains(cliente));
         }
 
+        // FILTRO POR ESTADO
         if (estado.HasValue)
         {
-            query = query.Where(g => g.Estado == estado.Value);
+            query = query.Where(g =>
+                g.Estado == estado.Value);
         }
 
+        // FILTRO POR FECHA DE DESPACHO
         if (fechaDesde.HasValue)
         {
-            query = query.Where(g => g.FechaDespacho >= fechaDesde.Value);
+            query = query.Where(g =>
+                g.FechaDespacho >= fechaDesde.Value);
         }
 
         if (fechaHasta.HasValue)
         {
-            query = query.Where(g => g.FechaDespacho <= fechaHasta.Value);
+            query = query.Where(g =>
+                g.FechaDespacho <= fechaHasta.Value);
         }
 
+        // TOTAL DE REGISTROS
         var total = await query.CountAsync();
+
+        // CONTROL DE PAGINACION
+        page = Math.Max(0, page);
+        pageSize = pageSize > 0 ? pageSize : 10;
 
         var items = await query
             .OrderByDescending(g => g.Id)
@@ -65,19 +84,29 @@ public class GarantiaRepository : IGarantiaRepository
         return (items, total);
     }
 
+    // ==========================================
+    // REGISTRAR GARANTIA
+    // ==========================================
     public async Task AddAsync(Garantium entity)
     {
         await _context.Garantia.AddAsync(entity);
     }
 
+    // ==========================================
+    // GUARDAR CAMBIOS
+    // ==========================================
     public async Task SaveChangesAsync()
     {
         await _context.SaveChangesAsync();
     }
 
+    // ==========================================
+    // ACTUALIZAR GARANTIA
+    // ==========================================
     public async Task UpdateAsync(Garantium entity)
     {
         _context.Garantia.Update(entity);
+
         await _context.SaveChangesAsync();
     }
 }

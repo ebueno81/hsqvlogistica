@@ -47,47 +47,46 @@ public class GarantiaService : IGarantiaService
         if (entity == null)
             return null;
 
-        return _mapper.MapToDetailDto(entity);
+        return _mapper.MapToDto(entity);
     }
+
 
     public async Task<int> CreateAsync(GarantiaCreateDto dto)
     {
-        var entity = new Garantium
+        var garantia = new Garantium
         {
+            NroOrden = dto.NroOrden,
             IdCliente = dto.IdCliente,
-            IdEmpServ = dto.IdEmpServ,
             Cliente = dto.Cliente,
+            IdEmpServ = dto.IdEmpServ ?? 0,
             EmpServ = dto.EmpServ,
+            CostoServicio = dto.CostoServicio,
+            Moneda = "MN",
             FechaDespacho = dto.FechaDespacho,
             FechaEntrega = dto.FechaEntrega,
             NroSerie = dto.NroSerie,
             NroGuia = dto.NroGuia,
             Detalles = dto.Detalles,
-            Estado = false, // 🔴 PENDIENTE
-            Activo = true,
-            UsuaCreacion = dto.UsuaCreacion,
-            FechaCreacion = DateTime.Now,
-            GarantiaDetalles = dto.GarantiaDetalles.Select(d => new GarantiaDetalle
-            {
-                IdArticulo = d.IdArticulo,
-               Cantidad = d.Cantidad,
-               Detalles = d.Detalles,
-                Activo = true
-            }).ToList()
+            UsuaCreacion = dto.UsuaCreacion
         };
 
-        await _repository.AddAsync(entity);
+        // Guardar garantía
+        await _repository.AddAsync(garantia);
         await _repository.SaveChangesAsync();
 
+        // Enviar notificación
         try
         {
-            await _notificationService.NotificarGarantiaCreadaAsync(entity.Id);
+            await _notificationService.NotificarGarantiaCreadaAsync(
+                garantia.Id);
         }
-        catch
+        catch (Exception ex)
         {
-            // No impedir el registro si falla el correo
+            Console.WriteLine(
+                $"Error notificando garantía {garantia.Id}: {ex}");
         }
-        return entity.Id;
+
+        return garantia.Id;
     }
 
     public async Task UpdateAsync(int id, GarantiaUpdateDto dto)

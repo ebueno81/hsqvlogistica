@@ -142,9 +142,9 @@ namespace HsqvLogistica.Services
                 "{{UrlGarantia}}",
                 $"{settings.UrlSistema}/login?returnUrl={returnUrl}");
 
-            html = html.Replace(
-                "{{Detalle}}",
-                GenerarTablaGarantia(garantia.DetallesGarantia));
+            //html = html.Replace(
+            //    "{{Detalle}}",
+            //    GenerarTablaGarantia(garantia.DetallesGarantia));
 
             return html;
         }

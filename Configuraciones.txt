@@ -1,2 +1,16 @@
 # Comando para crear la imagen de Docker y poder subirla a un hosting
 docker save -o D:\HsqvLogistica_1.0.tar hsqvlogistica:1.0
+
+
+
+Scaffold-DbContext `
+    "Name=ConnectionStrings:StoreConnection" `
+    Microsoft.EntityFrameworkCore.SqlServer `
+    -OutputDir ModelsStore `
+    -ContextDir Data `
+    -Context StoreDbContext `
+    -NoOnConfiguring `
+    -Force
+
+# Comando para llamar base de datos
+Scaffold-DbContext "Data Source=DbStore.mssql.somee.com; Trusted_Connection=false; TrustServerCertificate=True; Initial Catalog=DbStore;user id=adminEbueno81; pwd=ACEace11" Microsoft.EntityFrameworkCore.SqlServer -OutPutDir Models/Entities/Store -f 
