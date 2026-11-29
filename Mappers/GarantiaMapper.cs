@@ -18,7 +18,8 @@ namespace HsqvLogistica.Mappers
 
                 // Empresa de transporte
                 EmpresaServicio = g.EmpServ,
-
+                IdEmpServ = g.IdEmpServ,
+                 
                 // Nuevos campos
                 NroOrden = g.NroOrden,
                 CostoServicio = g.CostoServicio,
@@ -41,7 +42,9 @@ namespace HsqvLogistica.Mappers
 
                 // Auditoria
                 FechaModifica = g.FechaModifica,
-                UsuaModifica = g.UsuaModifica
+                UsuaModifica = g.UsuaModifica,
+
+                FechaCreacion = g.FechaCreacion
             };
         }
 

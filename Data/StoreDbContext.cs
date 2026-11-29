@@ -13,14 +13,13 @@ public partial class StoreDbContext : DbContext
     {
     }
 
-
-    public virtual DbSet<ReporteKardexDto> ReporteKardex { get; set; }
-
     public virtual DbSet<Almacen> Almacens { get; set; }
 
     public virtual DbSet<Articulo> Articulos { get; set; }
 
     public virtual DbSet<Configuracion> Configuracions { get; set; }
+
+    public virtual DbSet<DocumentoAdjunto> DocumentoAdjuntos { get; set; }
 
     public virtual DbSet<GarantiaDetalle> GarantiaDetalles { get; set; }
 
@@ -46,7 +45,8 @@ public partial class StoreDbContext : DbContext
 
     public virtual DbSet<Usuario> Usuarios { get; set; }
 
-    // Configuraciones que no genera Scaffold
+    public virtual DbSet<ReporteKardexDto> ReporteKardex { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<ReporteKardexDto>(entity =>
@@ -134,6 +134,52 @@ public partial class StoreDbContext : DbContext
                 .IsUnicode(false);
             entity.Property(e => e.Valor)
                 .HasMaxLength(500)
+                .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<DocumentoAdjunto>(entity =>
+        {
+            entity.ToTable("DocumentoAdjunto");
+
+            entity.HasIndex(e => new { e.Proceso, e.IdRegistro, e.Activo, e.Estado }, "IX_DocumentoAdjunto_ProcesoRegistro");
+
+            entity.HasIndex(e => new { e.Proveedor, e.IdArchivoExterno }, "UX_DocumentoAdjunto_ArchivoExterno")
+                .IsUnique()
+                .HasFilter("([IdArchivoExterno] IS NOT NULL)");
+
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.Estado)
+                .HasMaxLength(1)
+                .IsUnicode(false)
+                .HasDefaultValue("P")
+                .IsFixedLength();
+            entity.Property(e => e.Extension)
+                .HasMaxLength(15)
+                .IsUnicode(false);
+            entity.Property(e => e.FechaCreacion).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.IdArchivoExterno).HasMaxLength(255);
+            entity.Property(e => e.NombreAlmacenado).HasMaxLength(255);
+            entity.Property(e => e.NombreOriginal).HasMaxLength(255);
+            entity.Property(e => e.Proceso)
+                .HasMaxLength(30)
+                .IsUnicode(false);
+            entity.Property(e => e.Proveedor)
+                .HasMaxLength(30)
+                .IsUnicode(false)
+                .HasDefaultValue("GOOGLE_DRIVE");
+            entity.Property(e => e.RutaExterna).HasMaxLength(1000);
+            entity.Property(e => e.TipoDocumento)
+                .HasMaxLength(30)
+                .IsUnicode(false)
+                .HasDefaultValue("OTRO");
+            entity.Property(e => e.TipoMime)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+            entity.Property(e => e.UsuaCreacion)
+                .HasMaxLength(100)
+                .IsUnicode(false);
+            entity.Property(e => e.UsuaModifica)
+                .HasMaxLength(100)
                 .IsUnicode(false);
         });
 

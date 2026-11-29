@@ -14,3 +14,19 @@ Scaffold-DbContext `
 
 # Comando para llamar base de datos
 Scaffold-DbContext "Data Source=DbStore.mssql.somee.com; Trusted_Connection=false; TrustServerCertificate=True; Initial Catalog=DbStore;user id=adminEbueno81; pwd=ACEace11" Microsoft.EntityFrameworkCore.SqlServer -OutPutDir Models/Entities/Store -f 
+
+#forzando paraque se cree el archivo de configuración appsettings.json
+Scaffold-DbContext "Data Source=DbStore.mssql.somee.com; Trusted_Connection=false; TrustServerCertificate=True; Initial Catalog=DbStore;user id=adminEbueno81; pwd=ACEace11" Microsoft.EntityFrameworkCore.SqlServer -OutputDir Models/Entities/Store -ContextDir Data -Context StoreDbContext -NoOnConfiguring -Force
+
+# Anotaciones para el llamado por la tabla de reportes no llamada en el contexto de la base de datos
+public virtual DbSet<ReporteKardexDto> ReporteKardex { get; set; }
+// Configuraciones que no genera Scaffold
+    partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ReporteKardexDto>(entity =>
+        {
+            entity.HasNoKey();
+
+            entity.ToView(null);
+        });
+    }

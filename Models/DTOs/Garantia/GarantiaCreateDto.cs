@@ -26,4 +26,6 @@ public class GarantiaCreateDto
 
 
     public string UsuaCreacion { get; set; } = string.Empty;
+
+    public DateTime FechaCreacion { get; set; } = DateTime.Now;
 }

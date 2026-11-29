@@ -8,6 +8,7 @@
 @using HsqvLogistica.Models.DTOs.Clientes
 @using HsqvLogistica.Services.Interfaces
 @using MudBlazor
+@using HsqvLogistica.Components.Pages.Components
 
 @inject IGarantiaService GarantiaService
 @inject ISnackbar Snackbar
@@ -162,6 +163,8 @@
 
         </MudGrid>
 
+        <MudDivider Class="my-5" />
+        <DocumentosAdjuntos Proceso="GARANTIA" SoloLectura="false" />
         <MudDivider Class="my-5" />
 
         <!-- ACCIONES -->
@@ -372,7 +375,9 @@
 
                 Detalles = _detalles,
 
-                UsuaCreacion = usuario
+                UsuaCreacion = usuario,
+
+                
             };
 
             // REGISTRAR SOLO CABECERA

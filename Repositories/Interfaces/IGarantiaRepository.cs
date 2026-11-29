@@ -5,6 +5,9 @@ namespace HsqvLogistica.Repositories.Interfaces;
 public interface IGarantiaRepository
 {
     Task<Garantium?> GetByIdAsync(int id);
+
+    Task<Garantium?> GetByIdForUpdateAsync(int id);
+
     Task<(List<Garantium>, int)> SearchAsync(
         string? cliente,
         bool? estado,

@@ -25,6 +25,7 @@ public class GarantiaDto
     public string? UsuaModifica { get; set; }
     public DateTime? FechaModifica { get; set; }
 
+    public DateTime? FechaCreacion { get; set; }
 
     public string? NroOrden { get; set; }
 

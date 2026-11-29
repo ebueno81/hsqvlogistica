@@ -109,4 +109,16 @@ public class GarantiaRepository : IGarantiaRepository
 
         await _context.SaveChangesAsync();
     }
+
+
+    // ==========================================
+    // OBTENER GARANTIA PARA ACTUALIZACION
+    // ==========================================
+    public async Task<Garantium?> GetByIdForUpdateAsync(int id)
+    {
+        return await _context.Garantia
+            .AsTracking()
+            .FirstOrDefaultAsync(g => g.Id == id);
+    }
+
 }

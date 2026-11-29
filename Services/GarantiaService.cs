@@ -67,7 +67,8 @@ public class GarantiaService : IGarantiaService
             NroSerie = dto.NroSerie,
             NroGuia = dto.NroGuia,
             Detalles = dto.Detalles,
-            UsuaCreacion = dto.UsuaCreacion
+            UsuaCreacion = dto.UsuaCreacion,
+            FechaCreacion = dto.FechaCreacion
         };
 
         // Guardar garantía
@@ -89,24 +90,61 @@ public class GarantiaService : IGarantiaService
         return garantia.Id;
     }
 
+
     public async Task UpdateAsync(int id, GarantiaUpdateDto dto)
     {
-        var entity = await _repository.GetByIdAsync(id)
-            ?? throw new Exception("Garantía no encontrada");
+        // 1. Recuperar entidad con seguimiento
+        var entity = await _repository.GetByIdForUpdateAsync(id)
+            ?? throw new Exception("Garantía no encontrada.");
 
+        // 2. Validar estado
         if (entity.Estado)
-            throw new Exception("La garantía está cerrada");
+        {
+            throw new Exception(
+                "La garantía está cerrada y no puede modificarse.");
+        }
+
+        // 3. Validar costo
+        if (dto.CostoServicio.HasValue &&
+            dto.CostoServicio.Value < 0)
+        {
+            throw new Exception(
+                "El costo del servicio no puede ser negativo.");
+        }
+
+        // 4. Validar fechas
+        if (dto.FechaDespacho.HasValue &&
+            dto.FechaEntrega.HasValue &&
+            dto.FechaEntrega.Value < dto.FechaDespacho.Value)
+        {
+            throw new Exception(
+                "La fecha de entrega no puede ser anterior al despacho.");
+        }
+
+        // 5. Actualizar los datos permitidos
+        entity.NroOrden = dto.NroOrden?.Trim().ToUpperInvariant();
+        entity.CostoServicio = dto.CostoServicio;
 
         entity.FechaDespacho = dto.FechaDespacho;
         entity.FechaEntrega = dto.FechaEntrega;
-        entity.Detalles = dto.Detalles;
+
+        entity.IdEmpServ = dto.IdEmpServ ?? 0;
+        entity.EmpServ = dto.EmpServ?.Trim();
+
+
+        entity.NroSerie = dto.NroSerie?.Trim().ToUpperInvariant();
+        entity.NroGuia = dto.NroGuia?.Trim().ToUpperInvariant();
+
+        entity.Detalles = dto.Detalles?.Trim();
+
+        // 6. Auditoría
         entity.UsuaModifica = dto.UsuaModifica;
         entity.FechaModifica = DateTime.Now;
-        entity.NroSerie = dto.NroSerie;
-        entity.NroGuia = dto.NroGuia;
 
+        // 7. Guardar modificaciones
         await _repository.SaveChangesAsync();
     }
+
 
     public async Task CloseAsync(int id, string usuario)
     {

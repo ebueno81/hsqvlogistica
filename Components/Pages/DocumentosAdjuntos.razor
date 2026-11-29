@@ -1,0 +1,889 @@
+﻿@using HsqvLogistica.Integrations.GoogleDrive
+@using HsqvLogistica.Services
+@using Microsoft.AspNetCore.Components.Forms
+@using HsqvLogistica.Models.DTOs.Documentos
+@using HsqvLogistica.Services.Interfaces
+@using MudBlazor
+
+@inject DocumentoAdjuntoUploadService UploadService
+@inject IDocumentoAdjuntoService DocumentoService
+@inject IGoogleDriveService DriveService
+@inject IUserSessionService UserSession
+
+<MudPaper Elevation="1" Class="pa-4 rounded-lg">
+
+    <!-- ENCABEZADO -->
+    <MudStack Row="true"
+              AlignItems="AlignItems.Center"
+              Justify="Justify.SpaceBetween"
+              Class="mb-3">
+
+        <MudStack Row="true"
+                  AlignItems="AlignItems.Center"
+                  Spacing="2">
+
+            <MudIcon Icon="@Icons.Material.Filled.AttachFile"
+                     Color="Color.Primary" />
+
+            <MudText Typo="Typo.subtitle1">
+                Documentos y Evidencias
+            </MudText>
+        </MudStack>
+
+        <MudChip T="string" Size="Size.Small">
+            @_documentos.Count registrado(s)
+        </MudChip>
+
+    </MudStack>
+
+    <MudDivider Class="mb-4" />
+
+    <!-- SELECCION DE ARCHIVOS -->
+    @if (!SoloLectura)
+    {
+        <MudPaper Outlined="true"
+                  Class="pa-4 mb-4"
+                  Style="border-style:dashed">
+
+            <MudText Typo="Typo.subtitle2" Class="mb-2">
+                Agregar documentos
+            </MudText>
+
+            <InputFile OnChange="SeleccionarArchivos"
+                       multiple="true"
+                       accept=".jpg,.jpeg,.png,.pdf" />
+
+            <MudText Typo="Typo.caption"
+                     Color="Color.Secondary">
+                JPG, PNG y PDF. Máximo 10 MB por archivo.
+                Hasta 10 archivos en preparación.
+            </MudText>
+
+        </MudPaper>
+
+
+        @if (_archivos.Count > 0)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mb-3">
+                Archivos en preparación
+            </MudText>
+
+            <MudGrid Spacing="3">
+
+                @foreach (var archivo in _archivos)
+                {
+                    <MudItem xs="12" md="6"
+                             @key="archivo.Id">
+
+                        <MudPaper Outlined="true"
+                                  Class="pa-3">
+
+                            <MudStack Row="true"
+                                      AlignItems="AlignItems.Start"
+                                      Spacing="2">
+
+                                @if (!string.IsNullOrEmpty(
+                                                    archivo.VistaPrevia))
+                                {
+                                    <img src="@archivo.VistaPrevia"
+                                         alt="@archivo.Nombre"
+                                         title="Doble clic para ampliar"
+                                         @ondblclick="() => AbrirImagen(archivo.VistaPrevia)"
+                                         style="width:85px;
+                                                                height:85px;
+                                                                object-fit:cover;
+                                                                border-radius:6px;
+                                                                cursor:zoom-in" />
+                                }
+                                else
+                                {
+                                    <MudIcon Icon="@Icons.Material.Filled.InsertDriveFile"
+                                             Size="Size.Large"
+                                             Color="Color.Secondary" />
+                                }
+
+                                <MudStack Style="flex:1;min-width:0">
+
+                                    <MudText Typo="Typo.body2"
+                                             Style="overflow-wrap:anywhere">
+                                        @archivo.Nombre
+                                    </MudText>
+
+                                    <MudText Typo="Typo.caption"
+                                             Color="Color.Secondary">
+                                        @Tamano(archivo.TamanoBytes)
+                                    </MudText>
+
+                                </MudStack>
+
+                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                               Color="Color.Error"
+                                               Size="Size.Small"
+                                               OnClick="@(() => Quitar(archivo))" />
+
+                            </MudStack>
+
+                            <MudSelect T="string"
+                                       Label="Tipo de documento"
+                                       @bind-Value="archivo.TipoDocumento"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Class="mt-3">
+
+                                <MudSelectItem T="string" Value="@("GUIA")">
+                                    Guía
+                                </MudSelectItem>
+
+                                <MudSelectItem T="string" Value="@("FACTURA")">
+                                    Factura
+                                </MudSelectItem>
+
+                                <MudSelectItem T="string" Value="@("CARGO")">
+                                    Cargo
+                                </MudSelectItem>
+
+                                <MudSelectItem T="string" Value="@("FOTO")">
+                                    Fotografía
+                                </MudSelectItem>
+
+                                <MudSelectItem T="string" Value="@("OTRO")">
+                                    Otro
+                                </MudSelectItem>
+
+                            </MudSelect>
+
+                        </MudPaper>
+                    </MudItem>
+                }
+
+            </MudGrid>
+
+            <MudStack Row="true"
+                      Justify="Justify.FlexEnd"
+                      Class="mt-3">
+
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.CloudUpload"
+                           Disabled="@(_subiendo || SoloLectura || !IdRegistro.HasValue || _archivos.Count == 0)"
+                           OnClick="SubirArchivosAsync">
+
+                    @if (_subiendo)
+                    {
+                        <MudProgressCircular Size="Size.Small"
+                                             Indeterminate="true"
+                                             Color="Color.Inherit"
+                                             Class="me-2" />
+
+                        <span>Subiendo archivos...</span>
+                    }
+                    else
+                    {
+                        <span>Subir @_archivos.Count archivo(s)</span>
+                    }
+
+                </MudButton>
+
+
+            </MudStack>
+        }
+    }
+
+    <!-- DOCUMENTOS REGISTRADOS -->
+    <MudText Typo="Typo.subtitle2" Class="my-3">
+        Documentos registrados
+    </MudText>
+
+    @if (_cargando)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (!string.IsNullOrEmpty(_error))
+    {
+        <MudAlert Severity="Severity.Error">
+            @_error
+        </MudAlert>
+    }
+    else if (_documentos.Count == 0)
+    {
+        <MudPaper Outlined="true" Class="pa-5">
+
+            <MudStack AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Filled.FolderOpen"
+                         Size="Size.Large"
+                         Color="Color.Secondary" />
+
+                <MudText Color="Color.Secondary">
+                    No hay documentos registrados.
+                </MudText>
+            </MudStack>
+
+        </MudPaper>
+    }
+    else
+    {
+        <MudTable Items="@_documentos"
+                  Dense="true"
+                  Hover="true"
+                  Breakpoint="Breakpoint.Sm">
+
+            <HeaderContent>
+                <MudTh>Tipo</MudTh>
+                <MudTh>Archivo</MudTh>
+                <MudTh>Tamaño</MudTh>
+                <MudTh>Fecha</MudTh>
+            </HeaderContent>
+
+            <RowTemplate>
+                <MudTd DataLabel="Tipo">
+                    @context.TipoDocumento
+                </MudTd>
+
+
+                <MudTd DataLabel="Archivo">
+
+                    <MudLink Color="Color.Primary"
+                             Underline="Underline.Hover"
+                             OnClick="@(() => AbrirDocumentoAsync(context))">
+
+                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew"
+                                 Size="Size.Small"
+                                 Class="me-1" />
+
+                        @context.NombreOriginal
+
+                    </MudLink>
+
+                </MudTd>
+
+
+                <MudTd DataLabel="Tamaño">
+                    @Tamano(context.TamanoBytes)
+                </MudTd>
+
+                <MudTd DataLabel="Fecha">
+                    @context.FechaCreacion.ToString("dd/MM/yyyy")
+                </MudTd>
+            </RowTemplate>
+
+        </MudTable>
+
+    }
+
+
+</MudPaper>
+
+<!-- ==========================================
+     INDICADOR DE CARGA DE DOCUMENTOS
+     ========================================== -->
+@if (_abriendoDocumento)
+{
+    <div style="position:fixed;
+                    inset:0;
+                    z-index:9999;
+                    background:rgba(0,0,0,0.60);
+                    display:flex;
+                    justify-content:center;
+                    align-items:center;
+                    padding:20px;">
+
+        <MudPaper Elevation="10"
+                  Class="pa-6 rounded-lg"
+                  Style="min-width:300px;
+                             text-align:center;">
+
+            <MudStack AlignItems="AlignItems.Center"
+                      Spacing="3">
+
+                <MudProgressCircular Color="Color.Primary"
+                                     Size="Size.Large"
+                                     Indeterminate="true" />
+
+                <MudText Typo="Typo.subtitle1">
+                    Cargando documento...
+                </MudText>
+
+                <MudText Typo="Typo.caption"
+                         Color="Color.Secondary">
+                    Descargando desde Google Drive
+                </MudText>
+
+            </MudStack>
+
+        </MudPaper>
+
+    </div>
+}
+
+<!-- VISUALIZADOR DE IMAGENES LOCALES -->
+@if (_imagenAmpliada != null)
+{
+    <div @onclick="CerrarImagen"
+         style="position:fixed;
+                    inset:0;
+                    z-index:2000;
+                    background:rgba(0,0,0,.85);
+                    display:flex;
+                    justify-content:center;
+                    align-items:center;
+                    padding:20px">
+
+        <div @onclick:stopPropagation="true"
+             style="text-align:right;max-width:95vw">
+
+            <MudIconButton Icon="@Icons.Material.Filled.Close"
+                           Color="Color.Inherit"
+                           OnClick="CerrarImagen" />
+
+            <img src="@_imagenAmpliada"
+                 alt="Vista ampliada"
+                 style="display:block;
+                            max-width:90vw;
+                            max-height:85vh;
+                            object-fit:contain" />
+
+        </div>
+    </div>
+}
+
+
+<!-- VISUALIZADOR PDF -->
+@if (!string.IsNullOrWhiteSpace(_pdfVistaUrl))
+{
+    <div style="position:fixed;
+                    inset:0;
+                    z-index:2100;
+                    background:rgba(0,0,0,.85);
+                    display:flex;
+                    justify-content:center;
+                    align-items:center;
+                    padding:20px">
+
+        <MudPaper Class="pa-3"
+                  Style="width:95vw;
+                             max-width:1100px;
+                             height:90vh;
+                             display:flex;
+                             flex-direction:column">
+
+            <MudStack Row="true"
+                      Justify="Justify.SpaceBetween"
+                      AlignItems="AlignItems.Center"
+                      Class="mb-2">
+
+                <MudText Typo="Typo.subtitle1">
+                    Vista previa del documento
+                </MudText>
+
+                <MudIconButton Icon="@Icons.Material.Filled.Close"
+                               Color="Color.Error"
+                               OnClick="CerrarPdf" />
+
+            </MudStack>
+
+            <iframe src="@_pdfVistaUrl"
+                    title="Vista previa PDF"
+                    style="width:100%;
+                               flex:1;
+                               border:none">
+            </iframe>
+
+        </MudPaper>
+    </div>
+}
+
+@code {
+
+    // ==========================================
+    // PARAMETROS DEL COMPONENTE
+    // ==========================================
+
+    [Parameter]
+    public string Proceso { get; set; } = "GARANTIA";
+
+    [Parameter]
+    public int? IdRegistro { get; set; }
+
+    [Parameter]
+    public bool SoloLectura { get; set; }
+
+    [Parameter]
+    public DateTime? FechaCreacionRegistro { get; set; }
+
+    [Parameter]
+    public string? UsuarioActual { get; set; }
+
+
+    // ==========================================
+    // CONFIGURACION
+    // ==========================================
+
+    private const long MaxBytes = 10 * 1024 * 1024;
+    private const long MaxPreviewBytes = 2 * 1024 * 1024;
+    private const int MaxArchivos = 10;
+
+
+    // ==========================================
+    // VARIABLES
+    // ==========================================
+
+    private readonly List<ArchivoTemporal> _archivos = new();
+
+    private List<DocumentoAdjuntoDto> _documentos = new();
+
+    private bool _cargando = false;
+    private bool _subiendo = false;
+
+    private string? _error;
+    private string? _imagenAmpliada;
+    private string? _ultimaConsulta;
+
+
+    private bool _abriendoDocumento = false;
+    private string? _pdfVistaUrl;
+
+
+    private async Task AbrirDocumentoAsync(
+        DocumentoAdjuntoDto documento)
+    {
+        if (_abriendoDocumento)
+            return;
+
+        if (UserSession.UsuarioActual == null)
+        {
+            _error = "La sesión no está disponible.";
+            return;
+        }
+
+        if (!IdRegistro.HasValue ||
+            !_documentos.Any(x => x.Id == documento.Id))
+        {
+            _error = "El documento no pertenece al registro actual.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(documento.IdArchivoExterno))
+        {
+            _error = "El documento no tiene identificador en Google Drive.";
+            return;
+        }
+
+        // ==========================================
+        // ACTIVAR INDICADOR DE CARGA
+        // ==========================================
+
+        _abriendoDocumento = true;
+        _error = null;
+
+        // Solicitar a Blazor que muestre el indicador
+        await InvokeAsync(StateHasChanged);
+
+        // Permitir que el navegador renderice el indicador
+        // Usar 2000 temporalmente para comprobarlo.
+        await Task.Delay(2000);
+
+        try
+        {
+            // ==========================================
+            // DESCARGAR ARCHIVO DESDE GOOGLE DRIVE
+            // ==========================================
+
+            var contenido = await DriveService.DescargarArchivoAsync(
+                documento.IdArchivoExterno);
+
+            // ==========================================
+            // IDENTIFICAR FORMATO
+            // ==========================================
+
+            var extension = Path.GetExtension(
+                documento.NombreOriginal).ToLowerInvariant();
+
+            var tipoMime = extension switch
+            {
+                ".png" => "image/png",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".pdf" => "application/pdf",
+                _ => ""
+            };
+
+            if (string.IsNullOrWhiteSpace(tipoMime))
+            {
+                _error = "Formato de documento no compatible.";
+                return;
+            }
+
+            // ==========================================
+            // CONVERTIR ARCHIVO PARA VISUALIZACION
+            // ==========================================
+
+            var base64 = Convert.ToBase64String(contenido);
+
+            var url = $"data:{tipoMime};base64,{base64}";
+
+            // ==========================================
+            // MOSTRAR IMAGEN O PDF
+            // ==========================================
+
+            if (tipoMime.StartsWith("image/"))
+            {
+                _pdfVistaUrl = null;
+                _imagenAmpliada = url;
+            }
+            else
+            {
+                _imagenAmpliada = null;
+                _pdfVistaUrl = url;
+            }
+        }
+        catch (Exception)
+        {
+            _error = "No se pudo abrir el documento desde Google Drive.";
+        }
+        finally
+        {
+            // ==========================================
+            // OCULTAR INDICADOR DE CARGA
+            // ==========================================
+
+            _abriendoDocumento = false;
+
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void CerrarPdf()
+    {
+        _pdfVistaUrl = null;
+    }
+
+
+    // ==========================================
+    // MODELO DE ARCHIVOS TEMPORALES
+    // ==========================================
+
+    private sealed class ArchivoTemporal
+    {
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+        // Referencia al archivo seleccionado en Blazor
+        public IBrowserFile? Archivo { get; set; }
+
+        public string Nombre { get; set; } = "";
+
+        public string TipoDocumento { get; set; } = "OTRO";
+
+        public long TamanoBytes { get; set; }
+
+        public string? VistaPrevia { get; set; }
+    }
+
+
+    // ==========================================
+    // CARGAR DOCUMENTOS AL ABRIR
+    // ==========================================
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var clave = $"{Proceso}:{IdRegistro}";
+
+        if (_ultimaConsulta == clave)
+            return;
+
+        _ultimaConsulta = clave;
+
+        _archivos.Clear();
+        _documentos.Clear();
+        _error = null;
+
+        if (!IdRegistro.HasValue || IdRegistro.Value <= 0)
+            return;
+
+        await CargarDocumentosAsync();
+    }
+
+
+    // ==========================================
+    // CONSULTAR DOCUMENTOS REGISTRADOS
+    // ==========================================
+
+    private async Task CargarDocumentosAsync()
+    {
+        if (!IdRegistro.HasValue || IdRegistro.Value <= 0)
+        {
+            _documentos.Clear();
+            return;
+        }
+
+        _cargando = true;
+        _error = null;
+
+        try
+        {
+            var resultado = await DocumentoService.ListarAsync(
+                Proceso,
+                IdRegistro.Value);
+
+            _documentos = resultado.ToList();
+        }
+        catch (Exception)
+        {
+            _error = "No se pudieron consultar los documentos.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+
+    // ==========================================
+    // SELECCIONAR ARCHIVOS
+    // ==========================================
+
+    private async Task SeleccionarArchivos(
+        InputFileChangeEventArgs e)
+    {
+        if (_subiendo || SoloLectura)
+            return;
+
+        _error = null;
+
+        IReadOnlyList<IBrowserFile> seleccionados;
+
+        try
+        {
+            seleccionados = e.GetMultipleFiles(MaxArchivos);
+        }
+        catch (InvalidOperationException)
+        {
+            _error = "Selecciona un máximo de 10 archivos.";
+            return;
+        }
+
+        // La nueva selección sustituye a la anterior.
+        // Evita conservar referencias IBrowserFile
+        // de un InputFile que ha cambiado.
+        _archivos.Clear();
+
+        foreach (var archivo in seleccionados)
+        {
+            if (archivo.Size <= 0 || archivo.Size > MaxBytes)
+            {
+                _error = $"Tamaño no permitido: {archivo.Name}";
+                continue;
+            }
+
+            var extension = Path.GetExtension(
+                archivo.Name).ToLowerInvariant();
+
+            var mimeEsperado = extension switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".pdf" => "application/pdf",
+                _ => null
+            };
+
+            if (mimeEsperado == null)
+            {
+                _error = $"Formato no permitido: {archivo.Name}";
+                continue;
+            }
+
+            if (!string.Equals(
+                    archivo.ContentType,
+                    mimeEsperado,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                _error = $"Tipo de archivo no válido: {archivo.Name}";
+                continue;
+            }
+
+            var tipoDocumento = extension == ".pdf"
+                ? "OTRO"
+                : "FOTO";
+
+            var temporal = new ArchivoTemporal
+            {
+                Archivo = archivo,
+                Nombre = archivo.Name,
+                TamanoBytes = archivo.Size,
+                TipoDocumento = tipoDocumento
+            };
+
+            // Vista previa de fotografías pequeñas
+            if (tipoDocumento == "FOTO" &&
+                archivo.Size <= MaxPreviewBytes)
+            {
+                try
+                {
+                    await using var stream =
+                        archivo.OpenReadStream(MaxPreviewBytes);
+
+                    using var memoria = new MemoryStream();
+
+                    await stream.CopyToAsync(memoria);
+
+                    temporal.VistaPrevia =
+                        $"data:{mimeEsperado};base64," +
+                        Convert.ToBase64String(
+                            memoria.ToArray());
+                }
+                catch (Exception)
+                {
+                    // Si falla la vista previa,
+                    // el archivo continúa seleccionado.
+                }
+            }
+
+            _archivos.Add(temporal);
+        }
+    }
+
+
+    // ==========================================
+    // SUBIR ARCHIVOS A GOOGLE DRIVE Y SQL
+    // ==========================================
+
+    private async Task SubirArchivosAsync()
+    {
+        if (_subiendo || SoloLectura || _archivos.Count == 0)
+            return;
+
+        if (!IdRegistro.HasValue || IdRegistro.Value <= 0)
+        {
+            _error = "Primero debes guardar la garantía.";
+            return;
+        }
+
+        if (!FechaCreacionRegistro.HasValue)
+        {
+            _error = "No se encontró la fecha de creación de la garantía.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(UsuarioActual))
+        {
+            _error = "No se identificó al usuario actual.";
+            return;
+        }
+
+        _subiendo = true;
+        _error = null;
+
+        int exitosos = 0;
+        int fallidos = 0;
+
+        try
+        {
+            foreach (var pendiente in _archivos.ToList())
+            {
+                if (pendiente.Archivo == null)
+                {
+                    fallidos++;
+                    continue;
+                }
+
+                try
+                {
+                    await using var stream =
+                        pendiente.Archivo.OpenReadStream(MaxBytes);
+
+                    await UploadService.SubirAsync(
+                        proceso: Proceso,
+                        idRegistro: IdRegistro.Value,
+                        fechaCreacionRegistro:
+                            FechaCreacionRegistro.Value,
+                        tipoDocumento: pendiente.TipoDocumento,
+                        nombreOriginal: pendiente.Nombre,
+                        tipoMime: pendiente.Archivo.ContentType,
+                        contenido: stream,
+                        tamanoBytes: pendiente.TamanoBytes,
+                        usuario: UsuarioActual);
+
+                    // Solo quitar si se guardó correctamente
+                    _archivos.Remove(pendiente);
+
+                    exitosos++;
+                }
+                catch (Exception ex)
+                {
+                    fallidos++;
+
+                    // Mensaje sin datos sensibles
+                    _error =
+                        $"No se pudo guardar {pendiente.Nombre}. " +
+                        "Revisa el registro de errores.";
+
+                    Console.Error.WriteLine(
+                        $"Error al subir documento: {ex.GetType().Name}");
+                }
+            }
+
+            // Actualizar los documentos registrados
+            if (exitosos > 0)
+            {
+                await CargarDocumentosAsync();
+            }
+
+            if (fallidos > 0)
+            {
+                _error =
+                    $"{fallidos} archivo(s) no pudieron guardarse. " +
+                    "Revisa la lista antes de volver a intentar.";
+            }
+
+            // Los archivos exitosos ya no están pendientes
+        }
+        finally
+        {
+            _subiendo = false;
+        }
+    }
+
+
+    // ==========================================
+    // QUITAR ARCHIVO PENDIENTE
+    // ==========================================
+
+    private void Quitar(ArchivoTemporal archivo)
+    {
+        if (_subiendo)
+            return;
+
+        _archivos.Remove(archivo);
+    }
+
+
+    // ==========================================
+    // AMPLIAR IMAGEN
+    // ==========================================
+
+    private void AbrirImagen(string? imagen)
+    {
+        _imagenAmpliada = imagen;
+    }
+
+
+    private void CerrarImagen()
+    {
+        _imagenAmpliada = null;
+    }
+
+
+    // ==========================================
+    // FORMATEAR TAMAÑO
+    // ==========================================
+
+    private static string Tamano(long bytes)
+    {
+        if (bytes < 1024)
+            return $"{bytes} B";
+
+        if (bytes < 1024 * 1024)
+            return $"{bytes / 1024d:N2} KB";
+
+        return $"{bytes / 1024d / 1024d:N2} MB";
+    }
+}

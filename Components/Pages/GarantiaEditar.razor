@@ -10,117 +10,252 @@
 @inject IGarantiaService GarantiaService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject ILogger<GarantiaEditar> Logger
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+@using HsqvLogistica.Integrations.Models
+@using HsqvLogistica.Components.Pages.Components
+@inject IUserSessionService UserSession
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6 mb-6">
 
     <MudPaper Elevation="3" Class="pa-6 rounded-lg">
 
-        <!-- HEADER -->
-        <MudStack Direction="Row" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-            <MudStack>
-                <MudText Typo="Typo.h5">🛡️ Detalle de Garantía</MudText>
-                <MudText Typo="Typo.body2" Color="Color.Secondary">
-                    Código #@_garantia?.Id
+        <!-- ENCABEZADO -->
+        <MudStack Direction="Row"
+                  Justify="Justify.SpaceBetween"
+                  AlignItems="AlignItems.Center">
+
+            <MudStack Spacing="1">
+                <MudText Typo="Typo.h5">
+                    🛡️ Editar Garantía
+                </MudText>
+
+                <MudText Typo="Typo.body2"
+                         Color="Color.Secondary">
+                    Código #@Id
                 </MudText>
             </MudStack>
 
             @if (_garantia != null)
             {
                 <MudChip T="string"
-                         Color="@(_garantia.Estado ? Color.Success : Color.Warning)"
+                         Color="@(_esCerrada ? Color.Success : Color.Warning)"
                          Variant="Variant.Filled">
-                    @(_garantia.Estado ? "Cerrado" : "Pendiente")
+                    @(_esCerrada ? "Cerrada" : "Pendiente")
                 </MudChip>
             }
+
         </MudStack>
 
         <MudDivider Class="my-4" />
 
         @if (_loading)
         {
-            <MudProgressCircular Indeterminate />
+            <MudStack AlignItems="AlignItems.Center"
+                      Class="pa-8">
+                <MudProgressCircular Indeterminate="true"
+                                     Color="Color.Primary" />
+
+                <MudText Color="Color.Secondary">
+                    Cargando información...
+                </MudText>
+            </MudStack>
         }
-        else if (_garantia != null)
+        else if (_garantia == null)
         {
-            <!-- DATOS -->
+            <MudAlert Severity="Severity.Warning">
+                No se encontró la garantía solicitada.
+            </MudAlert>
+        }
+        else
+        {
+            @if (_esCerrada)
+            {
+                <MudAlert Severity="Severity.Info"
+                          Class="mb-4">
+                    Esta garantía está cerrada y no permite
+                    modificar su información.
+                </MudAlert>
+            }
+
+            <!-- INFORMACION GENERAL -->
+            <MudText Typo="Typo.subtitle1"
+                     Class="mb-3">
+                Información General
+            </MudText>
+
             <MudGrid Spacing="3">
 
-                <MudItem xs="12" md="6">
-                    <MudTextField Label="Cliente"
+                <MudItem xs="12" md="4">
+                    <MudTextField T="string"
+                                  Label="Número de Orden HSQV"
+                                  @bind-Value="_nroOrden"
+                                  Disabled="@(_esCerrada || _saving)"
+                                  MaxLength="20"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Immediate="true" />
+                </MudItem>
+
+                <MudItem xs="12" md="8">
+                    <MudTextField T="string"
+                                  Label="Cliente"
                                   Value="@_garantia.Cliente"
-                                  ReadOnly />
+                                  ReadOnly="true"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
                 </MudItem>
 
                 <MudItem xs="12" md="6">
-                    <MudTextField Label="Empresa Transporte"
-                                  Value="@_garantia.EmpresaServicio"
-                                  ReadOnly />
+                    <EmpresaServicioSelect Value="_empServSeleccionado"
+                                           ValueChanged="OnEmpServChanged" />
                 </MudItem>
 
                 <MudItem xs="12" md="3">
-                    <MudDatePicker Label="Fecha Despacho"
-                                   @bind-Date="_fechaDespacho"
-                                   Disabled="_esCerrada"
-                                   Variant="Variant.Outlined" />
-                </MudItem>
-
-                <MudItem xs="12" md="3">
-                    <MudDatePicker Label="Fecha Entrega"
-                                   @bind-Date="_fechaEntrega"
-                                   Disabled="_esCerrada"
-                                   Variant="Variant.Outlined" />
-                </MudItem>
-
-                <MudItem xs="12" md="3">
-                    <MudTextField Label="Nro. Serie"
+                    <MudTextField T="string"
+                                  Label="Número de Serie"
                                   @bind-Value="_nroSerie"
-                                  Disabled="_esCerrada"
+                                  Disabled="@(_esCerrada || _saving)"
+                                  MaxLength="10"
                                   Variant="Variant.Outlined"
-                                  MaxLength="10" />
+                                  Margin="Margin.Dense" />
                 </MudItem>
 
                 <MudItem xs="12" md="3">
-                    <MudTextField Label="Nro. Guía"
+                    <MudTextField T="string"
+                                  Label="Número de Guía"
                                   @bind-Value="_nroGuia"
-                                  Disabled="_esCerrada"
+                                  Disabled="@(_esCerrada || _saving)"
+                                  MaxLength="10"
                                   Variant="Variant.Outlined"
-                                  MaxLength="10" />
-                </MudItem>
-
-                <MudItem xs="12" md="6">
-                    <MudTextField Label="Observaciones"
-                                  @bind-Value="_observaciones"
-                                  Disabled="_esCerrada"
-                                  Variant="Variant.Outlined"
-                                  Lines="3" />
+                                  Margin="Margin.Dense" />
                 </MudItem>
 
             </MudGrid>
 
             <MudDivider Class="my-5" />
 
-            <!-- DETALLE -->
-            <MudText Typo="Typo.subtitle1">📦 Artículos</MudText>
+            <!-- FECHAS -->
+            <MudText Typo="Typo.subtitle1"
+                     Class="mb-3">
+                Fechas del Servicio
+            </MudText>
 
-            <GarantiaDetalleGrid ReadOnly="true"
-                                 @ref="_detalleGrid" />
+            <MudGrid Spacing="3">
+
+                <MudItem xs="12" md="6">
+                    <MudDatePicker Label="Fecha de Despacho"
+                                   @bind-Date="_fechaDespacho"
+                                   Disabled="@(_esCerrada || _saving)"
+                                   DateFormat="dd/MM/yyyy"
+                                   Clearable="true"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense" />
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudDatePicker Label="Fecha de Entrega"
+                                   @bind-Date="_fechaEntrega"
+                                   Disabled="@(_esCerrada || _saving)"
+                                   DateFormat="dd/MM/yyyy"
+                                   Clearable="true"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense" />
+                </MudItem>
+
+            </MudGrid>
+
+            <MudDivider Class="my-5" />
+
+            <!-- INFORMACION ECONOMICA -->
+            <MudText Typo="Typo.subtitle1"
+                     Class="mb-3">
+                Información Económica
+            </MudText>
+
+            <MudGrid Spacing="3">
+
+                <MudItem xs="12" md="6">
+                    <MudNumericField T="decimal?"
+                                     Label="Costo del Servicio"
+                                     @bind-Value="_costoServicio"
+                                     Disabled="@(_esCerrada || _saving)"
+                                     Min="0"
+                                     Format="N2"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense"
+                                     Adornment="Adornment.Start"
+                                     AdornmentText="S/" />
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudTextField T="string"
+                                  Label="Moneda"
+                                  Value="@_monedaDescripcion"
+                                  ReadOnly="true"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+
+            </MudGrid>
+
+            <MudDivider Class="my-5" />
+
+            <!-- OBSERVACIONES -->
+            <MudText Typo="Typo.subtitle1"
+                     Class="mb-3">
+                Observaciones
+            </MudText>
+
+
+            <MudTextField T="string"
+                          Label="Observaciones del Servicio"
+                          @bind-Value="_observaciones"
+                          Disabled="@(_esCerrada || _saving)"
+                          Lines="3"
+                          MaxLength="250"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense" />
+            
+                          <MudDivider Class="my-5" />
+
+
+            <DocumentosAdjuntos Proceso="GARANTIA"
+                                IdRegistro="@Id"
+                                SoloLectura="false"
+                                FechaCreacionRegistro="@_fechaCreacionGarantia"
+                                UsuarioActual="@_usuarioActual" />
+
         }
 
         <MudDivider Class="my-5" />
 
-        @if (!_esCerrada)
-        {
-            <MudButton Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Save"
-                       OnClick="GuardarCambios">
-                Guardar cambios
-            </MudButton>
-        }
+        <!-- BOTONES -->
+        <MudStack Direction="Row"
+                  Justify="Justify.FlexEnd"
+                  Spacing="2">
 
-        <MudButton StartIcon="@Icons.Material.Filled.ArrowBack"
-                   OnClick="@(() => Navigation.NavigateTo("/garantias"))">
-            Volver
-        </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.ArrowBack"
+                       Disabled="_saving"
+                       OnClick="@Volver">
+                Volver
+            </MudButton>
+
+            @if (_garantia != null && !_esCerrada)
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Save"
+                           Loading="_saving"
+                           Disabled="_saving"
+                           OnClick="@GuardarCambios">
+                    Guardar Cambios
+                </MudButton>
+            }
+
+        </MudStack>
 
     </MudPaper>
 
@@ -128,84 +263,229 @@
 
 @code {
 
-    [Parameter] public int Id { get; set; }
+    [Parameter]
+    public int Id { get; set; }
 
-    GarantiaDto? _garantia;
-    GarantiaDetalleGrid? _detalleGrid;
-    bool _loading = true;
-    bool _detalleCargado = false;
+    private GarantiaDto? _garantia;
 
-    DateTime? _fechaDespacho;
-    DateTime? _fechaEntrega;
-    string? _nroSerie;
-    string? _nroGuia;
-    string? _observaciones;
+    private bool _loading = true;
+    private bool _saving = false;
 
-    bool _esCerrada => _garantia?.Estado == true;
+    private string? _nroOrden;
+    private decimal? _costoServicio;
+
+    private DateTime? _fechaDespacho;
+    private DateTime? _fechaEntrega;
+
+    private string? _nroSerie;
+
+    private string? _nroGuia;
+    
+    private string? _observaciones;
+
+    private string? _empresaServicio;
+
+    private bool _esCerrada => _garantia?.Estado == true;
+
+    private EmpServLookupDto? _empServSeleccionado;
+    
+    private int? _idEmpServ;
+    
+    private DateTime? _fechaCreacionGarantia;
+
+    private string? _usuarioActual;
+
+    private string _monedaDescripcion =>
+        _garantia?.Moneda?.Trim().ToUpperInvariant() switch
+        {
+            "ME" => "Dólares (USD)",
+            _ => "Soles (PEN)"
+        };
+
 
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
 
         if (!IsAuthorized)
+        {
+            _loading = false;
             return;
-
-        _garantia = await GarantiaService.GetByIdAsync(Id);
-
-        if (_garantia != null)
-        {
-            _fechaDespacho = _garantia.FechaDespacho?.ToDateTime(TimeOnly.MinValue);
-            _fechaEntrega = _garantia.FechaEntrega?.ToDateTime(TimeOnly.MinValue);
-            _nroSerie = _garantia.NroSerie;
-            _nroGuia = _garantia.NroGuia;
-            _observaciones = _garantia.Detalles;
         }
 
-        _loading = false;
+        // Recuperar el usuario autenticado
+        _usuarioActual = UserSession.UsuarioActual?.Usuario;
+
+        // Cargar los datos de la garantía
+        await CargarGarantia();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_detalleCargado &&
-            _garantia != null &&
-            _detalleGrid != null)
-        {
-            //_detalleGrid.SetDetalles(_garantia.DetallesGarantia ?? new());
-            _detalleCargado = true;
 
-            StateHasChanged(); 
-        }
+
+    private void OnEmpServChanged(EmpServLookupDto? empresa)
+    {
+        _empServSeleccionado = empresa;
+        _idEmpServ = empresa?.IdEmpServ;
+        _empresaServicio = empresa?.Empresa;
     }
 
-    async Task GuardarCambios()
+    private async Task CargarGarantia()
     {
+        _loading = true;
+
         try
         {
-            await GarantiaService.UpdateAsync(
-                _garantia!.Id,
-                new GarantiaUpdateDto
+            _garantia = await GarantiaService.GetByIdAsync(Id);
+
+            if (_garantia == null)
+            {
+                Snackbar.Add(
+                    "No se encontró la garantía.",
+                    Severity.Warning);
+
+                return;
+            }
+
+            _nroOrden = _garantia.NroOrden;
+            _costoServicio = _garantia.CostoServicio;
+
+            _fechaDespacho = _garantia.FechaDespacho?
+                .ToDateTime(TimeOnly.MinValue);
+
+            _fechaEntrega = _garantia.FechaEntrega?
+                .ToDateTime(TimeOnly.MinValue);
+
+            _nroSerie = _garantia.NroSerie?.Trim();
+            _nroGuia = _garantia.NroGuia?.Trim();
+            _observaciones = _garantia.Detalles;
+
+            _idEmpServ = _garantia.IdEmpServ;
+            _empresaServicio = _garantia.EmpresaServicio;
+
+            _fechaCreacionGarantia = _garantia.FechaCreacion;
+
+            // ==========================================
+            // CARGAR EMPRESA DE TRANSPORTE REGISTRADA
+            // ==========================================
+
+            _idEmpServ = _garantia.IdEmpServ;
+            _empresaServicio = _garantia.EmpresaServicio;
+
+            if (_idEmpServ.HasValue && _idEmpServ.Value > 0)
+            {
+                _empServSeleccionado = new EmpServLookupDto
                 {
-                    FechaDespacho = _fechaDespacho.HasValue
-                        ? DateOnly.FromDateTime(_fechaDespacho.Value)
-                        : null,
+                    IdEmpServ = _idEmpServ.Value,
+                    Empresa = _empresaServicio
+                };
+            }
+            else
+            {
+                _empServSeleccionado = null;
+            }
 
-                    FechaEntrega = _fechaEntrega.HasValue
-                        ? DateOnly.FromDateTime(_fechaEntrega.Value)
-                        : null,
 
-                    NroSerie = TextHelper.Upper(_nroSerie),
-                    NroGuia = TextHelper.Upper(_nroGuia),
-                    Detalles = _observaciones,
-                    UsuaModifica = "admin"
-                }
-            );
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Error al cargar la garantía {Id}",
+                Id);
 
-            Snackbar.Add("Garantía actualizada correctamente", Severity.Success);
+            Snackbar.Add(
+                "No se pudo cargar la garantía.",
+                Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task GuardarCambios()
+    {
+        if (_saving || _garantia == null || _esCerrada)
+            return;
+
+        if (_costoServicio.HasValue &&
+            _costoServicio.Value < 0)
+        {
+            Snackbar.Add(
+                "El costo del servicio no puede ser negativo.",
+                Severity.Warning);
+            return;
+        }
+
+        if (_fechaDespacho.HasValue &&
+            _fechaEntrega.HasValue &&
+            _fechaEntrega.Value.Date < _fechaDespacho.Value.Date)
+        {
+            Snackbar.Add(
+                "La fecha de entrega no puede ser anterior al despacho.",
+                Severity.Warning);
+            return;
+        }
+
+        _saving = true;
+
+        try
+        {
+            var dto = new GarantiaUpdateDto
+            {
+                NroOrden = TextHelper.Upper(_nroOrden),
+
+                CostoServicio = _costoServicio,
+
+                FechaDespacho = _fechaDespacho.HasValue
+                    ? DateOnly.FromDateTime(_fechaDespacho.Value)
+                    : null,
+
+                FechaEntrega = _fechaEntrega.HasValue
+                    ? DateOnly.FromDateTime(_fechaEntrega.Value)
+                    : null,
+
+                NroSerie = TextHelper.Upper(_nroSerie),
+                NroGuia = TextHelper.Upper(_nroGuia),
+
+                Detalles = _observaciones?.Trim(),
+
+                IdEmpServ = _idEmpServ,
+                EmpServ = _empresaServicio,
+
+                // Reemplazar por el usuario autenticado.
+                UsuaModifica = "admin"
+            };
+
+            await GarantiaService.UpdateAsync(
+                _garantia.Id,
+                dto);
+
+            Snackbar.Add(
+                "Garantía actualizada correctamente.",
+                Severity.Success);
+
             Navigation.NavigateTo("/garantias");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Snackbar.Add("Error al actualizar la garantía", Severity.Error);
+            Logger.LogError(
+                ex,
+                "Error al actualizar la garantía {Id}",
+                Id);
+
+            Snackbar.Add(
+                "Error al actualizar la garantía.",
+                Severity.Error);
         }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Volver()
+    {
+        Navigation.NavigateTo("/garantias");
     }
 }

@@ -9,5 +9,12 @@ public class GarantiaUpdateDto
     public string? NroGuia { get; set; }
     public string? Detalles { get; set; }
     public string UsuaModifica { get; set; } = string.Empty;
+    public string? NroOrden { get; set; }
+    public decimal? CostoServicio { get; set; }
+
+    public int? IdEmpServ { get; set; }
+
+    public string? EmpServ { get; set; }
+
 }
 
