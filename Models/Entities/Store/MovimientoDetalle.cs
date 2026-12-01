@@ -19,6 +19,8 @@ public partial class MovimientoDetalle
 
     public bool? Activo { get; set; }
 
+    public string? Observacion { get; set; }
+
     public virtual Articulo? IdArticuloNavigation { get; set; }
 
     public virtual Movimiento? IdMovNavigation { get; set; }

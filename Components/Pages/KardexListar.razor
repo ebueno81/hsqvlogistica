@@ -134,25 +134,50 @@
                          Variant="Variant.Filled"
                          Size="Size.Small"
                          Icon="@(row.Activo == true
-                                                      ? Icons.Material.Filled.CheckCircle
-                                                      : Icons.Material.Filled.Cancel)"
+                                                                               ? Icons.Material.Filled.CheckCircle
+                                                                               : Icons.Material.Filled.Cancel)"
                          Clickable="@(row.Activo == true && PuedeAnular)"
                          Style="@(row.Activo == true
-                                                      ? "cursor:pointer;"
-                                                      : "cursor:default;")"
+                                                                               ? "cursor:pointer;"
+                                                                               : "cursor:default;")"
                          OnClick="@(row.Activo == true && PuedeAnular
-                                                      ? (() => ConfirmarAnulacion(row))
-                                                      : null)">
+                                                                               ? (() => ConfirmarAnulacion(row))
+                                                                               : null)">
                     @(row.Activo == true ? "Activo" : "Anulado")
                 </MudChip>
             </MudTd>
 
+
             <MudTd Align="Align.Right">
-                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
-                               Color="Color.Primary"
-                               OnClick="@(() =>
-                                                                  Navigation.NavigateTo($"/kardex/ver/{row.Id}"))" />
+
+                <MudStack Row="true"
+                          Spacing="1"
+                          Justify="Justify.FlexEnd"
+                          AlignItems="AlignItems.Center">
+
+                    <MudTooltip Text="Ver movimiento">
+                        <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       OnClick="@(() =>
+                                                           Navigation.NavigateTo($"/kardex/ver/{row.Id}"))" />
+                    </MudTooltip>
+
+                    @if (row.Activo == true && PuedeEditar)
+                    {
+                        <MudTooltip Text="Editar movimiento">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                           Color="Color.Info"
+                                           Size="Size.Small"
+                                           OnClick="@(() =>
+                                                                   Navigation.NavigateTo($"/kardex/editar/{row.Id}"))" />
+                    </MudTooltip>
+                                        }
+
+                </MudStack>
+
             </MudTd>
+
 
         </RowTemplate>
 
@@ -185,6 +210,10 @@
 
     private bool PuedeAnular =>
         UserSession.UsuarioActual?.Permisos.PuedeAnularOperaciones == true;
+
+
+    private bool PuedeEditar => UserSession.UsuarioActual?.Permisos.PuedeCrearMovimientos == true;
+
 
     // ==========================================
     // INICIALIZACIÓN

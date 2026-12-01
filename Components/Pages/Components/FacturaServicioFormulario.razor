@@ -1,0 +1,716 @@
+﻿@namespace HsqvLogistica.Components
+
+@using HsqvLogistica.Components.Pages.Dialogs
+@using HsqvLogistica.Models.DTOs.Facturacion
+@using HsqvLogistica.Services.Interfaces
+@using MudBlazor
+
+@inject IFacturaServicioService FacturaServicioService
+@inject IUserSessionService UserSession
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<MudAlert Severity="Severity.Info" Class="ma-3">
+    FacturaServicioFormulario está cargando.
+</MudAlert>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-5">
+
+    <MudStack Row="true"
+              AlignItems="AlignItems.Center"
+              Justify="Justify.SpaceBetween"
+              Class="mb-4">
+
+        <MudText Typo="Typo.h5">@Titulo</MudText>
+
+        <MudButton Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Filled.ArrowBack"
+                   OnClick="Volver">
+            Regresar
+        </MudButton>
+
+    </MudStack>
+
+    @if (_cargando)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (_noEncontrado)
+    {
+        <MudAlert Severity="Severity.Warning">
+            No se encontró la factura solicitada.
+        </MudAlert>
+    }
+    else
+    {
+        <MudPaper Elevation="2" Class="pa-4 mb-4">
+
+            <MudText Typo="Typo.h6" Class="mb-3">
+                Datos de la factura
+            </MudText>
+
+            <MudGrid Spacing="3">
+
+                <MudItem xs="12" md="4">
+                    <MudTextField T="string"
+                                  Label="Número de factura"
+                                  @bind-Value="_modelo.NroFactura"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Required="true"
+                                  MaxLength="40"
+                                  Disabled="@SoloLectura" />
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudDatePicker Label="Fecha de factura"
+                                   @bind-Date="_fechaFactura"
+                                   DateFormat="dd/MM/yyyy"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Disabled="@SoloLectura" />
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudSelect T="string"
+                               Label="Moneda"
+                               Value="_modelo.Moneda"
+                               ValueChanged="CambiarMoneda"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Disabled="@(SoloLectura || _modelo.Detalles.Count > 0)">
+
+                        <MudSelectItem T="string" Value="@("MN")">
+                            Soles (S/)
+                        </MudSelectItem>
+
+                        <MudSelectItem T="string" Value="@("US")">
+                            Dólares (US$)
+                        </MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField T="string"
+                                  Label="Observaciones"
+                                  Lines="3"
+                                  @bind-Value="_modelo.Observaciones"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  MaxLength="500"
+                                  Disabled="@SoloLectura" />
+                </MudItem>
+
+            </MudGrid>
+
+        </MudPaper>
+
+        <MudPaper Elevation="2" Class="pa-4 mb-4">
+
+            <MudText Typo="Typo.h6" Class="mb-3">
+                Servicios facturados
+            </MudText>
+
+
+            @if (!SoloLectura)
+            {
+                <MudStack Row="true"
+                          Justify="Justify.SpaceBetween"
+                          AlignItems="AlignItems.Center"
+                          Class="mb-3">
+
+                    <MudText Typo="Typo.body2"
+                             Color="Color.Secondary">
+                        Selecciona una o varias garantías o movimientos
+                        de Kardex pendientes de facturación.
+                    </MudText>
+
+                    <MudButton Color="Color.Primary"
+                               Variant="Variant.Filled"
+                               StartIcon="@Icons.Material.Filled.PlaylistAdd"
+                               OnClick="AbrirSeleccionMasiva">
+                        Agregar servicios
+                    </MudButton>
+
+                </MudStack>
+            }
+
+            <MudTable T="FacturaServicioDetalleDto"
+                      Items="@_modelo.Detalles"
+                      Dense="true"
+                      Hover="true"
+                      Striped="true">
+
+                <HeaderContent>
+                    <MudTh>Operación</MudTh>
+                    <MudTh>ID</MudTh>
+                    <MudTh>Descripción</MudTh>
+                    <MudTh Style="text-align:right">Importe</MudTh>
+                    @if (!SoloLectura)
+                    {
+                        <MudTh Style="text-align:center">Acción</MudTh>
+                    }
+            </HeaderContent>
+
+            <RowTemplate Context="detalle">
+                <MudTd DataLabel="Operación">
+                    @(detalle.CodOperacion == "GAR"
+                                        ? "Garantía"
+                                        : "Kardex")
+                </MudTd>
+
+                    <MudTd DataLabel="ID">
+                        @detalle.IdOperacion
+                    </MudTd>
+
+                    <MudTd DataLabel="Descripción">
+                        @DescripcionDetalle(detalle)
+                    </MudTd>
+
+                    <MudTd DataLabel="Importe"
+                           Style="text-align:right">
+                        @detalle.ImporteServicio.ToString("N2")
+                    </MudTd>
+
+                @if (!SoloLectura)
+                    {
+                        <MudTd DataLabel="Acción"
+                               Style="text-align:center">
+
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           OnClick="@(() => QuitarServicio(detalle))" />
+
+                        </MudTd>
+                    }
+                </RowTemplate>
+
+                <NoRecordsContent>
+                    <MudText Class="pa-3" Color="Color.Secondary">
+                        No hay servicios agregados.
+                    </MudText>
+                </NoRecordsContent>
+
+            </MudTable>
+
+            <MudDivider Class="my-4" />
+
+            <MudStack Row="true"
+                      Justify="Justify.FlexEnd"
+                      AlignItems="AlignItems.Center"
+                      Spacing="3">
+                <MudText Typo="Typo.subtitle1">
+                    Total de servicios
+                </MudText>
+
+                <MudText Typo="Typo.h5" Color="Color.Primary">
+                    @( _modelo.Moneda == "MN" ? "S/" : "US$" )
+                    @Total.ToString("N2")
+                </MudText>
+            </MudStack>
+
+        </MudPaper>
+
+
+        @* ========================================== *@
+        @* COMPROBANTE DE FACTURA - GOOGLE DRIVE       *@
+        @* ========================================== *@
+
+        @if (_idFacturaGuardada.HasValue &&
+            _idFacturaGuardada.Value > 0)
+        {
+            <MudPaper Elevation="2" Class="pa-4 mb-4">
+
+                <MudStack Row="true"
+                          AlignItems="AlignItems.Center"
+                          Spacing="2"
+                          Class="mb-3">
+
+                    <MudIcon Icon="@Icons.Material.Filled.Description"
+                             Color="Color.Primary" />
+
+                    <MudText Typo="Typo.h6">
+                        Comprobante de factura
+                    </MudText>
+
+                </MudStack>
+
+                <MudAlert Severity="Severity.Info"
+                          Dense="true"
+                          Class="mb-3">
+
+                    Puedes adjuntar un único comprobante
+                    de factura en formato PDF, JPG o PNG,
+                    con un tamaño máximo de 10 MB.
+
+                </MudAlert>
+
+                @if (!_fechaCreacionRegistro.HasValue)
+                {
+                    <MudAlert Severity="Severity.Warning">
+                        No se encontró la fecha de creación
+                        de la factura. No se puede habilitar
+                        la carga del comprobante.
+                    </MudAlert>
+                }
+                else
+                {
+                    <DocumentosAdjuntos Proceso="FACTURA_SERVICIO"
+                                        IdRegistro="@_idFacturaGuardada"
+                                        FechaCreacionRegistro="@_fechaCreacionRegistro"
+                                        UsuarioActual="@UsuarioActual"
+                                        SoloLectura="@DocumentoSoloLectura"
+                                        MaxArchivosPermitidos="1" />
+                }
+
+            </MudPaper>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info"
+                      Class="mb-4">
+                <MudText Typo="Typo.body2">
+                    Primero debes guardar la factura.
+                    Después se habilitará la opción para
+                    adjuntar el comprobante en Google Drive.
+                </MudText>
+            </MudAlert>
+        }
+
+
+        <MudStack Row="true"
+                  Justify="Justify.FlexEnd"
+                  Spacing="2"
+                  Class="mb-6">
+
+            <MudButton Variant="Variant.Outlined"
+                       OnClick="Volver">
+                @(SoloLectura ? "Volver al listado" : "Cancelar")
+            </MudButton>
+
+            @if (!SoloLectura)
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Save"
+                           Disabled="@(_guardando || _idFacturaGuardada.HasValue && EsNuevo)"
+                           OnClick="GuardarAsync">
+
+                    @if (_guardando)
+                    {
+                        <MudProgressCircular Size="Size.Small"
+                                             Indeterminate="true"
+                                             Class="me-2" />
+                    }
+
+                @(_idFacturaGuardada.HasValue && EsNuevo
+                            ? "Factura registrada"
+                            : EsNuevo ? "Guardar factura" : "Guardar cambios")
+
+        </MudButton>
+                }
+
+        </MudStack>
+    }
+
+</MudContainer>
+
+@code {
+
+    [Parameter]
+    public string Modo { get; set; } = "NUEVO";
+
+    [Parameter]
+    public int? IdFactura { get; set; }
+
+    private FacturaServicioGuardarDto _modelo = new();
+
+    private List<OperacionFacturableDto> _disponibles = new();
+
+    private DateTime? _fechaFactura = DateTime.Today;
+    private DateTime? _fechaCreacionRegistro;
+
+    private int? _idFacturaGuardada;
+    private string _estadoFactura = "R";
+
+    private bool _cargando;
+    private bool _guardando;
+    private bool _noEncontrado;
+
+    private string? _ultimaClaveCarga;
+
+    private bool EsNuevo =>
+        Modo.Equals("NUEVO", StringComparison.OrdinalIgnoreCase);
+
+    private bool EsEdicion =>
+        Modo.Equals("EDITAR", StringComparison.OrdinalIgnoreCase);
+
+    private bool SoloLectura =>
+        Modo.Equals("VER", StringComparison.OrdinalIgnoreCase)
+        || _estadoFactura == "A"
+        || (_idFacturaGuardada.HasValue && EsNuevo);
+
+
+    private bool DocumentoSoloLectura =>
+        Modo.Equals("VER", StringComparison.OrdinalIgnoreCase)
+        || _estadoFactura == "A";
+
+
+    private string Titulo =>
+        EsNuevo ? "Nueva Factura de Servicios" :
+        EsEdicion ? "Editar Factura de Servicios" :
+        "Consultar Factura de Servicios";
+
+    private decimal Total =>
+        _modelo.Detalles.Sum(x => x.ImporteServicio);
+
+    private string? UsuarioActual =>
+        UserSession.UsuarioActual?.Usuario;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Console.WriteLine(
+            "FACTURACION: Iniciando formulario. Modo: " + Modo);
+
+        try
+        {
+            var clave = $"{Modo}:{IdFactura}";
+
+            if (_ultimaClaveCarga == clave)
+                return;
+
+            _ultimaClaveCarga = clave;
+
+            Console.WriteLine(
+                "FACTURACION: Antes de InicializarAsync");
+
+            await InicializarAsync();
+
+            Console.WriteLine(
+                "FACTURACION: InicializarAsync finalizado");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(
+                "ERROR FACTURACION: " + ex.ToString());
+
+            _cargando = false;
+            _noEncontrado = true;
+        }
+    }
+
+
+    private async Task InicializarAsync()
+    {
+        _cargando = true;
+        _noEncontrado = false;
+        _disponibles.Clear();
+
+        try
+        {
+            if (EsNuevo)
+            {
+                _modelo = new FacturaServicioGuardarDto
+                {
+                    FechaFactura = DateOnly.FromDateTime(DateTime.Today),
+                    Moneda = "MN"
+                };
+
+                _fechaFactura = DateTime.Today;
+                _idFacturaGuardada = null;
+                _fechaCreacionRegistro = null;
+                _estadoFactura = "R";
+            }
+            else
+            {
+                if (!IdFactura.HasValue)
+                {
+                    _noEncontrado = true;
+                    return;
+                }
+
+                var factura = await FacturaServicioService
+                    .GetByIdAsync(IdFactura.Value);
+
+                if (factura == null)
+                {
+                    _noEncontrado = true;
+                    return;
+                }
+
+                _modelo = new FacturaServicioGuardarDto
+                {
+                    Id = factura.Id,
+                    NroFactura = factura.NroFactura,
+                    FechaFactura = factura.FechaFactura,
+                    Moneda = factura.Moneda.Trim(),
+                    Observaciones = factura.Observaciones,
+                    Detalles = factura.Detalles
+                        .Where(x => x.Activo)
+                        .Select(x => new FacturaServicioDetalleDto
+                        {
+                            Id = x.Id,
+                            CodOperacion = x.CodOperacion,
+                            IdOperacion = x.IdOperacion,
+                            ImporteServicio = x.ImporteServicio,
+                            Activo = true
+                        })
+                        .ToList()
+                };
+
+                _fechaFactura =
+                    factura.FechaFactura.ToDateTime(TimeOnly.MinValue);
+
+                _idFacturaGuardada = factura.Id;
+                _fechaCreacionRegistro = factura.FechaCreacion;
+                _estadoFactura = factura.Estado;
+            }
+
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"Error al cargar factura: {ex}");
+
+            Snackbar.Add(
+                "No se pudo cargar la información de facturación.",
+                Severity.Error);
+
+            _noEncontrado = true;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private Task CambiarMoneda(string moneda)
+    {
+        if (SoloLectura || _modelo.Detalles.Count > 0)
+            return Task.CompletedTask;
+
+        _modelo.Moneda = moneda;
+        _disponibles.Clear();
+
+        return Task.CompletedTask;
+    }
+
+    private void QuitarServicio(
+        FacturaServicioDetalleDto detalle)
+    {
+        if (SoloLectura)
+            return;
+
+        _modelo.Detalles.Remove(detalle);
+    }
+
+    private string DescripcionDetalle(
+        FacturaServicioDetalleDto detalle)
+    {
+        var disponible = _disponibles.FirstOrDefault(x =>
+            x.CodOperacion == detalle.CodOperacion &&
+            x.IdOperacion == detalle.IdOperacion);
+
+        return disponible?.Descripcion ??
+            $"{detalle.CodOperacion}-{detalle.IdOperacion}";
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (_guardando || SoloLectura)
+            return;
+
+        if (string.IsNullOrWhiteSpace(UsuarioActual))
+        {
+            Snackbar.Add(
+                "No se identificó al usuario actual.",
+                Severity.Error);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_modelo.NroFactura))
+        {
+            Snackbar.Add(
+                "Debes indicar el número de factura.",
+                Severity.Warning);
+            return;
+        }
+
+        if (!_fechaFactura.HasValue)
+        {
+            Snackbar.Add(
+                "Debes indicar la fecha de factura.",
+                Severity.Warning);
+            return;
+        }
+
+        if (_modelo.Detalles.Count == 0)
+        {
+            Snackbar.Add(
+                "Agrega al menos un servicio a la factura.",
+                Severity.Warning);
+            return;
+        }
+
+        _modelo.FechaFactura =
+            DateOnly.FromDateTime(_fechaFactura.Value);
+
+        _guardando = true;
+
+        try
+        {
+            if (EsNuevo)
+            {
+                var id = await FacturaServicioService
+                    .CreateAsync(_modelo, UsuarioActual!);
+
+                _idFacturaGuardada = id;
+                _modelo.Id = id;
+
+                // Recuperar fecha ORIGINAL de creación
+                // para el sistema de documentos Drive.
+                var guardada = await FacturaServicioService
+                    .GetByIdAsync(id);
+
+                _fechaCreacionRegistro = guardada?.FechaCreacion;
+
+                Snackbar.Add(
+                    "Factura registrada correctamente. " +
+                    "Ahora puedes adjuntar el comprobante.",
+                    Severity.Success);
+            }
+            else
+            {
+                var actualizado = await FacturaServicioService
+                    .UpdateAsync(_modelo, UsuarioActual!);
+
+                if (!actualizado)
+                {
+                    Snackbar.Add(
+                        "No se encontró la factura.",
+                        Severity.Warning);
+                    return;
+                }
+
+                Snackbar.Add(
+                    "Factura actualizada correctamente.",
+                    Severity.Success);
+
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"Error al guardar factura: {ex}");
+
+            Snackbar.Add(
+                "No se pudo guardar la factura: " + ex.Message,
+                Severity.Error);
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private void Volver()
+    {
+        Navigation.NavigateTo("/facturacion");
+    }
+
+
+    private async Task AbrirSeleccionMasiva()
+    {
+        if (SoloLectura)
+            return;
+
+        var parametros = new DialogParameters
+        {
+            ["Moneda"] = _modelo.Moneda,
+
+            ["TipoInicial"] = "GAR",
+
+            ["IdFacturaActual"] = EsEdicion
+                ? _idFacturaGuardada
+                : null,
+
+            ["ClavesAgregadas"] = _modelo.Detalles
+                .Select(x =>
+                    $"{x.CodOperacion}-{x.IdOperacion}")
+                .ToList()
+        };
+
+        var opciones = new DialogOptions
+        {
+            MaxWidth = MaxWidth.ExtraLarge,
+            FullWidth = true,
+            CloseOnEscapeKey = true
+        };
+
+        var dialogo = await DialogService
+            .ShowAsync<SeleccionOperacionesFacturaDialog>(
+                "Seleccionar servicios",
+                parametros,
+                opciones);
+
+        var resultado = await dialogo.Result;
+
+        if (resultado == null ||
+            resultado.Canceled ||
+            resultado.Data is not List<OperacionFacturableDto> seleccionadas)
+        {
+            return;
+        }
+
+        int agregados = 0;
+
+        foreach (var operacion in seleccionadas)
+        {
+            // Segunda protección contra duplicidad
+            // dentro de la factura actual.
+            bool existe = _modelo.Detalles.Any(x =>
+                x.CodOperacion == operacion.CodOperacion &&
+                x.IdOperacion == operacion.IdOperacion);
+
+            if (existe)
+                continue;
+
+            if (operacion.Moneda != _modelo.Moneda)
+                continue;
+
+            _modelo.Detalles.Add(new FacturaServicioDetalleDto
+            {
+                CodOperacion = operacion.CodOperacion,
+                IdOperacion = operacion.IdOperacion,
+                ImporteServicio = operacion.CostoServicio,
+                Activo = true
+            });
+
+            // Guardamos la descripción para mostrarla
+            // en la tabla principal del formulario.
+            if (!_disponibles.Any(x =>
+                x.Clave == operacion.Clave))
+            {
+                _disponibles.Add(operacion);
+            }
+
+            agregados++;
+        }
+
+        if (agregados > 0)
+        {
+            Snackbar.Add(
+                $"{agregados} servicio(s) agregado(s) correctamente.",
+                Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(
+                "No se agregaron servicios nuevos.",
+                Severity.Info);
+        }
+    }
+
+}

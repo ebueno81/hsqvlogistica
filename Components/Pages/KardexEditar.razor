@@ -1,0 +1,447 @@
+﻿@page "/kardex/editar/{Id:int}"
+@inherits SecurePageBase
+
+@using HsqvLogistica.Models.DTOs.Movimientos
+@using HsqvLogistica.Services.Interfaces
+@using HsqvLogistica.Components.Pages.Components
+@using MudBlazor
+
+@inject IMovimientoService MovimientoService
+@inject IUserSessionService UserSession
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+
+    <MudPaper Elevation="3" Class="pa-5 rounded-lg">
+
+        <MudStack Row AlignItems="AlignItems.Center"
+                  Class="mb-4">
+
+            <MudText Typo="Typo.h5">
+                Editar Movimiento N.º @Id
+            </MudText>
+
+            <MudSpacer />
+
+            @if (_movimiento != null)
+            {
+                <MudChip T="string"
+                         Color="@(_movimiento.Activo == true
+                                                                               ? Color.Success
+                                                                               : Color.Error)">
+                    @(_movimiento.Activo == true
+                                    ? "Activo"
+                                    : "Anulado")
+            </MudChip>
+                        }
+        </MudStack>
+
+        @if (_loading)
+        {
+            <MudProgressCircular Indeterminate="true"
+                                 Color="Color.Primary" />
+        }
+        else if (_movimiento == null)
+        {
+            <MudAlert Severity="Severity.Warning">
+                No se encontró el movimiento solicitado.
+            </MudAlert>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info"
+                      Variant="Variant.Outlined"
+                      Class="mb-4">
+                Puede modificar la guía, observación, costo del servicio y moneda.
+                Si el movimiento está facturado, el costo y la moneda
+                permanecerán bloqueados. Los artículos, cantidades y motivo
+                no pueden modificarse desde esta pantalla.
+            </MudAlert>
+
+            <MudText Typo="Typo.subtitle1" Class="mb-3">
+                Datos del Movimiento
+            </MudText>
+
+            <MudGrid Spacing="3">
+
+                <MudItem xs="12" md="3">
+                    <MudTextField T="string"
+                                  Label="Tipo"
+                                  Value="@(_movimiento.Tipo == "ING"
+                                                                                                          ? "Ingreso"
+                                                                                                          : "Salida")"
+                              ReadOnly="true" />
+            </MudItem>
+
+                <MudItem xs="12" md="5">
+                    <MudTextField T="string"
+                                  Label="Motivo"
+                                  Value="@_movimiento.Motivo"
+                                  ReadOnly="true" />
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudTextField T="string"
+                                  Label="Pedido asociado"
+                                  Value="@(_movimiento.IdPedido?.ToString()
+                                                                                                  ?? "Sin pedido")"
+                                                                                                                  ReadOnly="true" />
+                                                                                                </MudItem>
+
+            <MudItem xs="12" md="4">
+                <MudTextField T="string"
+                              Label="Fecha del Movimiento"
+                              Value="@_movimiento.Fecha.ToString("dd/MM/yyyy")"
+                              ReadOnly="true" />
+            </MudItem>
+
+            <MudItem xs="12" md="8">
+                <MudTextField T="string"
+                              Label="Cliente"
+                              Value="@_movimiento.Cliente"
+                              ReadOnly="true" />
+            </MudItem>
+
+        </MudGrid>
+
+        <MudDivider Class="my-5" />
+
+        <MudText Typo="Typo.subtitle1" Class="mb-3">
+            Detalle de Artículos
+        </MudText>
+
+        <MudTable Items="@_movimiento.Detalles"
+                  Dense="true"
+                  Hover="true"
+                  Striped="true">
+
+            <HeaderContent>
+                <MudTh>Artículo</MudTh>
+                <MudTh>Cantidad</MudTh>
+                <MudTh>Observación / Serie</MudTh>
+            </HeaderContent>
+
+            <RowTemplate Context="item">
+                <MudTd DataLabel="Artículo">
+                    @item.Articulo
+                </MudTd>
+
+                <MudTd DataLabel="Cantidad">
+                    @item.Cantidad.ToString("N2")
+                </MudTd>
+
+                <MudTd DataLabel="Observación / Serie">
+                    @(string.IsNullOrWhiteSpace(item.Observacion)
+                                        ? "-"
+                                        : item.Observacion)
+                </MudTd>
+            </RowTemplate>
+
+        </MudTable>
+
+        <MudDivider Class="my-5" />
+
+        <MudText Typo="Typo.subtitle1" Class="mb-3">
+            Datos Modificables
+        </MudText>
+
+        <MudGrid Spacing="3">
+
+            <MudItem xs="12" md="3">
+                <MudTextField T="string"
+                              Label="Serie Guía"
+                              @bind-Value="_editar.SerieGuia"
+                              MaxLength="5"
+                              Counter="5"
+                              Disabled="@_saving"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+            </MudItem>
+
+            <MudItem xs="12" md="3">
+                <MudTextField T="string"
+                              Label="Número Guía"
+                              @bind-Value="_editar.NroGuia"
+                              MaxLength="10"
+                              Counter="10"
+                              Disabled="@_saving"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+            </MudItem>
+
+
+            @* COSTO DEL SERVICIO *@
+            <MudItem xs="12" sm="6" md="3">
+                <MudNumericField T="decimal?"
+                                 Label="Costo del servicio"
+                                 @bind-Value="_costoServicio"
+                                 Min="0"
+                                 Format="N2"
+                                 Variant="Variant.Outlined"
+                                 Margin="Margin.Dense"
+                                 Adornment="Adornment.Start"
+                                 AdornmentText="@(_moneda == "MN" ? "S/" : "US$")"
+                                 Disabled="@(_saving || _costoFacturado || _movimiento.Activo != true)" />
+            </MudItem>
+
+            @* MONEDA *@
+            <MudItem xs="12" sm="6" md="3">
+                <MudSelect T="string"
+                           Label="Moneda"
+                           @bind-Value="_moneda"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Disabled="@(_saving || _costoFacturado || _movimiento.Activo != true)">
+
+                    <MudSelectItem T="string" Value="@("MN")">
+                        Soles (S/)
+                    </MudSelectItem>
+
+                    <MudSelectItem T="string" Value="@("US")">
+                        Dólares (US$)
+                    </MudSelectItem>
+
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudTextField T="string"
+                              Label="Observación General"
+                              @bind-Value="_editar.Observacion"
+                              Lines="3"
+                              MaxLength="500"
+                              Disabled="@_saving"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense" />
+            </MudItem>
+
+        </MudGrid>
+
+        <MudStack Row Spacing="2"
+                  Class="mt-4">
+
+            <MudButton Color="Color.Primary"
+                       Variant="Variant.Filled"
+                       Disabled="@(_saving ||
+                                                                             _movimiento.Activo != true)"
+                       OnClick="GuardarCambios">
+
+                    @(_saving ? "Guardando..." : "Guardar Cambios")
+
+                </MudButton>
+
+                <MudButton Color="Color.Default"
+                           Variant="Variant.Outlined"
+                           Disabled="@_saving"
+                           OnClick="Volver">
+                    Volver
+                </MudButton>
+
+            </MudStack>
+
+            <MudDivider Class="my-5" />
+
+            <MudText Typo="Typo.h6" Class="mb-3">
+                Documentos y Evidencias
+            </MudText>
+
+        @if (_fechaCreacionMovimiento.HasValue)
+            {
+                <DocumentosAdjuntos Proceso="MOVIMIENTO"
+                                    IdRegistro="@Id"
+                                    SoloLectura="@(_movimiento.Activo != true)"
+                                    FechaCreacionRegistro="@_fechaCreacionMovimiento"
+                                    UsuarioActual="@_usuarioActual" />
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning">
+                    El movimiento no tiene una fecha
+                    de creación válida para adjuntar documentos.
+                </MudAlert>
+            }
+        }
+
+    </MudPaper>
+
+</MudContainer>
+
+@code {
+
+    [Parameter]
+    public int Id { get; set; }
+
+    private MovimientoDto? _movimiento;
+
+    private MovimientoEditarDto _editar = new();
+
+    private DateTime? _fechaCreacionMovimiento;
+
+    private string? _usuarioActual;
+
+    private bool _loading = true;
+
+    private bool _saving;
+
+    private decimal? _costoServicio;
+
+    private string _moneda = "MN";
+
+    private bool _costoFacturado;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await base.OnParametersSetAsync();
+
+        if (!IsAuthorized)
+        {
+            _loading = false;
+            return;
+        }
+
+        await CargarMovimiento();
+    }
+
+    private async Task CargarMovimiento()
+    {
+        _loading = true;
+
+        try
+        {
+            _usuarioActual =
+                UserSession.UsuarioActual?.Usuario;
+
+            _movimiento =
+                await MovimientoService.GetByIdAsync(Id);
+
+            if (_movimiento == null)
+                return;
+
+            _fechaCreacionMovimiento =
+                _movimiento.FechaCreacion;
+
+            _costoServicio = _movimiento.CostoServicio;
+            _moneda = string.IsNullOrWhiteSpace(_movimiento.Moneda)
+                ? "MN"
+                : _movimiento.Moneda.Trim().ToUpperInvariant();
+
+            // Estado real: consultar los detalles activos de facturación.
+            _costoFacturado = await MovimientoService.EstaFacturadoAsync(Id);
+
+            _editar = new MovimientoEditarDto
+            {
+                Id = _movimiento.Id,
+                SerieGuia = _movimiento.SerieGuia,
+                NroGuia = _movimiento.NroGuia,
+                Observacion = _movimiento.Observacion,
+                CostoServicio = _costoServicio,
+                Moneda = _moneda
+            };
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"Error cargando movimiento: {ex}");
+
+            _movimiento = null;
+            Snackbar.Add(
+                "No se pudo cargar el movimiento o verificar su facturación.",
+                Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task GuardarCambios()
+    {
+        if (_saving || _movimiento == null)
+            return;
+
+        if (_movimiento.Activo != true)
+        {
+            Snackbar.Add(
+                "No se puede editar un movimiento anulado.",
+                Severity.Warning);
+            return;
+        }
+
+        var usuario =
+            UserSession.UsuarioActual?.Usuario;
+
+        if (string.IsNullOrWhiteSpace(usuario))
+        {
+            Snackbar.Add(
+                "No se identificó al usuario actual.",
+                Severity.Error);
+            return;
+        }
+
+        if (_costoServicio.HasValue && _costoServicio.Value < 0)
+        {
+            Snackbar.Add("El costo del servicio no puede ser negativo.", Severity.Warning);
+            return;
+        }
+
+        var moneda = _moneda.Trim().ToUpperInvariant();
+        if (moneda != "MN" && moneda != "US")
+        {
+            Snackbar.Add("Selecciona una moneda válida.", Severity.Warning);
+            return;
+        }
+
+        _saving = true;
+
+        try
+        {
+            _editar.Id = Id;
+            _editar.CostoServicio = _costoFacturado
+                ? _movimiento.CostoServicio
+                : _costoServicio;
+            _editar.Moneda = _costoFacturado
+                ? (_movimiento.Moneda?.Trim() ?? "MN")
+                : moneda;
+
+            var actualizado =
+                await MovimientoService
+                    .UpdateDatosAdministrativosAsync(
+                        _editar,
+                        usuario);
+
+            if (!actualizado)
+            {
+                Snackbar.Add(
+                    "No se pudo actualizar el movimiento.",
+                    Severity.Warning);
+                return;
+            }
+
+            Snackbar.Add(
+                "Movimiento actualizado correctamente.",
+                Severity.Success);
+
+            // Recargar los valores desde SQL Server.
+            await CargarMovimiento();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"Error actualizando movimiento: {ex}");
+
+            Snackbar.Add(
+                $"No se pudo actualizar: {ex.Message}",
+                Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Volver()
+    {
+        Navigation.NavigateTo("/kardex", replace: true);
+    }
+}

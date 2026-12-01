@@ -1,11 +1,14 @@
 ﻿using HsqvLogistica.Models.DTOs.Movimientos;
-using HsqvLogistica.Models.DTOs.Pedidos;
 using HsqvLogistica.Models.Entities.Store;
 
 namespace HsqvLogistica.Mappers;
 
 public static class MovimientoMapper
 {
+    // ==========================================
+    // DTO -> ENTIDAD
+    // REGISTRAR MOVIMIENTO
+    // ==========================================
     public static Movimiento ToEntity(MovimientoDto dto)
     {
         return new Movimiento
@@ -15,6 +18,7 @@ public static class MovimientoMapper
             Cliente = dto.Cliente,
             IdAlmacen = dto.IdAlmacen,
             IdMotivo = dto.IdMotivo,
+
             Fecha = dto.Fecha,
             SerieGuia = dto.SerieGuia,
             NroGuia = dto.NroGuia,
@@ -23,6 +27,13 @@ public static class MovimientoMapper
 
             UsuaCreacion = dto.Usuario,
             FechaCreacion = DateTime.Now,
+
+            // DATOS COMERCIALES
+            CostoServicio = dto.CostoServicio,
+            Moneda = string.IsNullOrWhiteSpace(dto.Moneda)
+                ? "MN"
+                : dto.Moneda.Trim().ToUpperInvariant(),
+            EstadoFacturacion = "P",
 
             MovimientoDetalles = dto.Detalles
                 .Select(x => new MovimientoDetalle
@@ -35,6 +46,10 @@ public static class MovimientoMapper
         };
     }
 
+    // ==========================================
+    // ENTIDAD -> DTO
+    // CONSULTAR / EDITAR MOVIMIENTO
+    // ==========================================
     public static MovimientoDto ToDto(Movimiento entity)
     {
         return new MovimientoDto
@@ -57,11 +72,20 @@ public static class MovimientoMapper
             Tipo = entity.IdMotivoNavigation?.TipoMov ?? string.Empty,
             Motivo = entity.IdMotivoNavigation?.Descripcion ?? string.Empty,
 
+            FechaCreacion = entity.FechaCreacion,
+
+            // DATOS COMERCIALES
+            CostoServicio = entity.CostoServicio,
+            Moneda = string.IsNullOrWhiteSpace(entity.Moneda)
+                ? "MN"
+                : entity.Moneda.Trim().ToUpperInvariant(),
+
             Detalles = entity.MovimientoDetalles
                 .Select(d => new MovimientoDetalleDto
                 {
                     IdArticulo = d.IdArticulo ?? 0,
-                    Articulo = d.IdArticuloNavigation?.Descripcion ?? string.Empty,
+                    Articulo = d.IdArticuloNavigation?.Descripcion
+                               ?? string.Empty,
                     Cantidad = d.Cantidad ?? 0
                 })
                 .ToList()

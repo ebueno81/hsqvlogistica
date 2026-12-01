@@ -11,5 +11,9 @@ namespace HsqvLogistica.Repositories.Interfaces
         Task<bool> AnularMovimiento(int id, string usuarioModifica);
         Task<int> CreateAsync(Movimiento movimiento);
         Task<Movimiento?> GetByIdAsync(int id);
+
+        Task<bool> UpdateDatosAdministrativosAsync(MovimientoEditarDto dto, string usuarioModifica);
+
+        Task<bool> EstaFacturadoAsync(int idMovimiento);
     }
 }

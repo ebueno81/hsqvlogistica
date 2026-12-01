@@ -41,6 +41,7 @@ public static class PedidoMapper
             {
                 IdArticulo = d.IdArticulo,
                 Articulo = d.IdArticuloNavigation?.Descripcion, // 👈
+                CantidadDevuelta = d.CantidadDevuelta,
                 Cantidad = (decimal)d.Cantidad
             })
             .ToList()

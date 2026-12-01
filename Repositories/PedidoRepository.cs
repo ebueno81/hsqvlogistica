@@ -46,6 +46,16 @@ public class PedidoRepository : IPedidoRepository
         await using var context =
             await _contextFactory.CreateDbContextAsync();
 
+        // ==========================================
+        // INICIALIZAR DEVOLUCIONES DEL PEDIDO
+        // ==========================================
+
+        foreach (var detalle in pedido.PedidoDetalles)
+        {
+            // Todo pedido nuevo inicia sin devoluciones
+            detalle.CantidadDevuelta = 0m;
+        }
+
         // Agregar pedido con sus detalles
         await context.Pedidos.AddAsync(pedido);
 

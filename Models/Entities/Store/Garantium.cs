@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
+﻿
 namespace HsqvLogistica.Models.Entities.Store;
 
 public partial class Garantium
@@ -42,6 +40,4 @@ public partial class Garantium
     public DateTime? FechaCreacion { get; set; }
 
     public DateTime? FechaModifica { get; set; }
-
-    public virtual ICollection<GarantiaFacturaDetalle> GarantiaFacturaDetalles { get; set; } = new List<GarantiaFacturaDetalle>();
 }

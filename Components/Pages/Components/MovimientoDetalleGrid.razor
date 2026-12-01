@@ -10,7 +10,9 @@
               AlignItems="AlignItems.Center"
               Class="mb-2">
 
-        <MudText Typo="Typo.h6">Detalle de Artículos</MudText>
+        <MudText Typo="Typo.h6">
+            Detalle de Artículos
+        </MudText>
 
         @if (!BloquearArticulos)
         {
@@ -24,19 +26,25 @@
     </MudStack>
 
     <MudTable Items="_detalles"
-              Dense
-              Hover
-              Striped>
+              Dense="true"
+              Hover="true"
+              Striped="true">
 
         <HeaderContent>
             <MudTh>Artículo</MudTh>
             <MudTh>Cantidad</MudTh>
+            <MudTh>Observación / Serie del equipo</MudTh>
             <MudTh></MudTh>
         </HeaderContent>
 
         <RowTemplate Context="row">
 
-            <MudTd>
+            <!-- ======================= -->
+            <!-- ARTÍCULO -->
+            <!-- ======================= -->
+
+            <MudTd DataLabel="Artículo">
+
                 @if (BloquearArticulos)
                 {
                     <MudText>@row.Articulo</MudText>
@@ -44,38 +52,87 @@
                 else
                 {
                     <ArticuloAutoComplete @key="row.RowKey"
-                                          OnArticuloSelected="art => OnArticuloSelected(row, art)" />
-                }
+                                          OnArticuloSelected="art =>
+                                                                      OnArticuloSelected(row, art)" />
+                                }
+
             </MudTd>
 
-            <MudTd>
-                @if (BloquearArticulos)
-                {
-                    <MudText>@row.Cantidad</MudText>
-                }
-                else
+            <!-- ======================= -->
+            <!-- CANTIDAD -->
+            <!-- ======================= -->
+
+            <MudTd DataLabel="Cantidad">
+
+                @if (!BloquearArticulos ||
+                                PermitirEditarCantidad)
                 {
                     <MudNumericField T="decimal"
                                      @bind-Value="row.Cantidad"
-                                     Min="1"
-                                     Immediate="true" />
+                                     Min="0"
+                                     Step="1"
+                                     Immediate="true"
+                                     HideSpinButtons="true"
+                                     Format="N2"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense"
+                                     Style="max-width:140px;" />
                 }
+                else
+                {
+                    <MudText>
+                        @row.Cantidad.ToString("N2")
+                    </MudText>
+                }
+
             </MudTd>
 
+
+            <MudTd DataLabel="Observación / Serie">
+
+                @if (SoloLectura)
+                {
+                    <MudText>
+                        @(string.IsNullOrWhiteSpace(row.Observacion)
+                                            ? "-"
+                                            : row.Observacion)
+                </MudText>
+                                }
+                else
+                {
+                    <MudTextField T="string"
+                                  @bind-Value="row.Observacion"
+                                  Label="Serie / Detalle"
+                                  Placeholder="Ej. Serie HQ-123456"
+                                  MaxLength="250"
+                                  Immediate="true"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                }
+
+            </MudTd>
+
+
+            <!-- ======================= -->
+            <!-- ELIMINAR -->
+            <!-- ======================= -->
+
             <MudTd Align="Align.Right">
+
                 @if (!BloquearArticulos)
                 {
                     <MudIconButton Icon="@Icons.Material.Filled.Delete"
                                    Color="Color.Error"
                                    OnClick="@(() => EliminarDetalle(row))" />
                 }
+
             </MudTd>
 
         </RowTemplate>
 
         <NoRecordsContent>
             <MudText Color="Color.Secondary">
-                No hay artículos agregados
+                No hay artículos agregados.
             </MudText>
         </NoRecordsContent>
 
@@ -85,28 +142,47 @@
 
 @code {
 
-    [Parameter] public bool BloquearArticulos { get; set; } = false;
+    // ==========================================
+    // PARÁMETROS
+    // ==========================================
 
-    List<MovimientoDetalleDto> _detalles = new();
+    [Parameter]
+    public bool BloquearArticulos { get; set; } = false;
 
-    // =====================
-    // Métodos públicos
-    // =====================
+    [Parameter]
+    public bool PermitirEditarCantidad { get; set; } = false;
+
+    [Parameter]
+    public bool SoloLectura { get; set; } = false;
+
+    // ==========================================
+    // LISTA DE DETALLES
+    // ==========================================
+
+    private List<MovimientoDetalleDto> _detalles = new();
+
+    // ==========================================
+    // MÉTODOS PÚBLICOS
+    // ==========================================
 
     public List<MovimientoDetalleDto> GetDetalles()
-        => _detalles;
+    {
+        return _detalles;
+    }
 
-    public void SetDetalles(List<MovimientoDetalleDto> detalles)
+    public void SetDetalles(
+        List<MovimientoDetalleDto> detalles)
     {
         _detalles = detalles ?? new();
+
         StateHasChanged();
     }
 
-    // =====================
-    // Acciones
-    // =====================
+    // ==========================================
+    // ACCIONES
+    // ==========================================
 
-    void AgregarDetalle()
+    private void AgregarDetalle()
     {
         _detalles.Add(new MovimientoDetalleDto
         {
@@ -114,12 +190,13 @@
         });
     }
 
-    void EliminarDetalle(MovimientoDetalleDto detalle)
+    private void EliminarDetalle(
+        MovimientoDetalleDto detalle)
     {
         _detalles.Remove(detalle);
     }
 
-    void OnArticuloSelected(
+    private void OnArticuloSelected(
         MovimientoDetalleDto detalle,
         ArticuloLookupDto articulo)
     {

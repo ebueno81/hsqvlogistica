@@ -21,6 +21,14 @@
         public string Usuario { get; set; }
         public int? Estado { get; set; }
 
+        public decimal? CostoServicio { get; set; }
+
+        public string Moneda { get; set; } = "MN";
+
+        public string EstadoFacturacion { get; set; } = "P";
+
+        public DateTime? FechaCreacion { get; set; }
+
         public List<MovimientoDetalleDto> Detalles { get; set; } = new();
     }
 }

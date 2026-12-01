@@ -37,5 +37,12 @@ public partial class Movimiento
 
     public virtual Motivo? IdMotivoNavigation { get; set; }
 
+    public decimal? CostoServicio { get; set; }
+
+    public string Moneda { get; set; } = "MN";
+
+    public string EstadoFacturacion { get; set; } = "P";
+
+
     public virtual ICollection<MovimientoDetalle> MovimientoDetalles { get; set; } = new List<MovimientoDetalle>();
 }

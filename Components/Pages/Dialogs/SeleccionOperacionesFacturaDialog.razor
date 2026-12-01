@@ -1,0 +1,363 @@
+﻿@using HsqvLogistica.Models.DTOs.Facturacion
+@using HsqvLogistica.Services.Interfaces
+@using MudBlazor
+
+@inject IFacturaServicioService FacturaServicioService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center"
+                  Spacing="2">
+            <MudIcon Icon="@Icons.Material.Filled.PlaylistAdd"
+                     Color="Color.Primary" />
+            <MudText Typo="Typo.h6">
+                Seleccionar servicios para facturar
+            </MudText>
+        </MudStack>
+    </TitleContent>
+
+    <DialogContent>
+
+        <MudGrid Spacing="2" Class="mb-3">
+
+            <MudItem xs="12" md="3">
+
+                <MudSelect T="string"
+                           Label="Tipo de operación"
+                           Value="@_tipo"
+                           ValueChanged="CambiarTipoOperacion"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense">
+
+                    <MudSelectItem T="string" Value="@("GAR")">
+                        Garantías
+                    </MudSelectItem>
+
+                    <MudSelectItem T="string" Value="@("KAR")">
+                        Kardex
+                    </MudSelectItem>
+
+                </MudSelect>
+
+            </MudItem>
+
+            <MudItem xs="12" md="3">
+                <MudDatePicker Label="Desde"
+                               @bind-Date="_fechaDesde"
+                               DateFormat="dd/MM/yyyy"
+                               Clearable="true"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense" />
+            </MudItem>
+
+            <MudItem xs="12" md="3">
+                <MudDatePicker Label="Hasta"
+                               @bind-Date="_fechaHasta"
+                               DateFormat="dd/MM/yyyy"
+                               Clearable="true"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense" />
+            </MudItem>
+
+            <MudItem xs="12" md="3">
+                <MudTextField T="string"
+                              Label="Código / Orden / Guía / Cliente"
+                              @bind-Value="_codigo"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Immediate="true" />
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudButton Color="Color.Primary"
+                           Variant="Variant.Filled"
+                           StartIcon="@Icons.Material.Filled.Search"
+                           Disabled="@_buscando"
+                           OnClick="BuscarAsync">
+                    Buscar servicios
+                </MudButton>
+            </MudItem>
+
+        </MudGrid>
+
+        <MudDivider Class="mb-3" />
+
+        <MudStack Row="true" Justify="Justify.SpaceBetween"
+                  AlignItems="AlignItems.Center"
+                  Class="mb-2">
+
+            <MudText Typo="Typo.subtitle2">
+                Resultados disponibles
+            </MudText>
+
+            <MudChip T="string"
+                     Color="Color.Primary"
+                     Variant="Variant.Outlined"
+                     Size="Size.Small">
+                @_seleccionados.Count seleccionados
+            </MudChip>
+
+        </MudStack>
+
+        <MudTable T="OperacionFacturableDto"
+                  Items="@_resultados"
+                  Loading="@_buscando"
+                  Dense="true"
+                  Hover="true"
+                  Striped="true"
+                  Height="350px"
+                  FixedHeader="true"
+                  RowsPerPage="10">
+
+            <HeaderContent>
+                <MudTh>
+                    Seleccionar
+                </MudTh>
+                <MudTh>Tipo</MudTh>
+                <MudTh>ID</MudTh>
+                <MudTh>Descripción</MudTh>
+                <MudTh Style="text-align:right">
+                    Importe
+                </MudTh>
+            </HeaderContent>
+
+            <RowTemplate Context="item">
+                <MudTd>
+                    <MudCheckBox T="bool"
+                                 Value="@EstaSeleccionado(item)"
+                                 ValueChanged="@((bool valor) =>
+                                                                      CambiarSeleccion(item, valor))"
+                                 Disabled="@YaAgregado(item)"
+                                 Color="Color.Primary" />
+                </MudTd>
+
+                <MudTd>
+                    @(item.CodOperacion == "GAR"
+                                        ? "Garantía"
+                                        : "Kardex")
+                </MudTd>
+
+                <MudTd>@item.IdOperacion</MudTd>
+
+                <MudTd>@item.Descripcion</MudTd>
+
+                <MudTd Style="text-align:right">
+                    @item.CostoServicio.ToString("N2")
+                </MudTd>
+            </RowTemplate>
+
+            <NoRecordsContent>
+                <MudText Color="Color.Secondary"
+                         Class="pa-3">
+                    No hay operaciones disponibles
+                    con los filtros seleccionados.
+                </MudText>
+            </NoRecordsContent>
+
+            <PagerContent>
+                <MudTablePager PageSizeOptions="@(new int[] { 10, 20, 50, 100 })"
+                               RowsPerPageString="Filas" />
+            </PagerContent>
+
+        </MudTable>
+
+        @if (_resultados.Count == 300)
+        {
+            <MudAlert Severity="Severity.Info"
+                      Dense="true"
+                      Class="mt-2">
+                Se muestran como máximo 300 resultados.
+                Ajusta las fechas o el código para acotar la búsqueda.
+            </MudAlert>
+        }
+
+        <MudStack Row="true"
+                  Justify="Justify.SpaceBetween"
+                  Class="mt-3">
+            <MudText Typo="Typo.body2">
+                Operaciones marcadas: @_seleccionados.Count
+            </MudText>
+            <MudText Typo="Typo.subtitle1">
+                Total: @(Moneda == "MN" ? "S/" : "US$")
+                @TotalSeleccionado.ToString("N2")
+            </MudText>
+        </MudStack>
+
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined"
+                   OnClick="Cancelar">
+            Cancelar
+        </MudButton>
+
+        <MudButton Color="Color.Success"
+                   Variant="Variant.Filled"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   Disabled="@(_seleccionados.Count == 0 || _buscando)"
+                   OnClick="AgregarSeleccionados">
+            Agregar @_seleccionados.Count seleccionados
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public string Moneda { get; set; } = "MN";
+
+    [Parameter]
+    public string TipoInicial { get; set; } = "GAR";
+
+    [Parameter]
+    public int? IdFacturaActual { get; set; }
+
+    [Parameter]
+    public List<string> ClavesAgregadas { get; set; } = new();
+
+    private string _tipo = "GAR";
+    private string? _codigo;
+
+    private DateTime? _fechaDesde;
+    private DateTime? _fechaHasta;
+
+    private bool _buscando;
+
+    private List<OperacionFacturableDto> _resultados = new();
+
+    // Diccionario que conserva selecciones incluso
+    // al cambiar de fecha o tipo de operación.
+    private readonly Dictionary<string, OperacionFacturableDto>
+        _seleccionados = new(StringComparer.OrdinalIgnoreCase);
+
+    private HashSet<string> _agregadas =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private decimal TotalSeleccionado =>
+        _seleccionados.Values.Sum(x => x.CostoServicio);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tipo = TipoInicial;
+
+        _agregadas = ClavesAgregadas.ToHashSet(
+            StringComparer.OrdinalIgnoreCase);
+
+        await BuscarAsync();
+    }
+
+
+    private async Task CambiarTipoOperacion(string tipo)
+    {
+        if (_tipo == tipo)
+            return;
+
+        _tipo = tipo;
+
+        // Limpiamos el filtro de código porque
+        // una orden de garantía no necesariamente
+        // coincide con una guía de Kardex.
+        _codigo = null;
+
+        // Conservamos las selecciones anteriores.
+        // Solo actualizamos los resultados.
+        await BuscarAsync();
+    }
+
+    private async Task BuscarAsync()
+    {
+        if (_buscando)
+            return;
+
+        if (_fechaDesde.HasValue &&
+            _fechaHasta.HasValue &&
+            _fechaDesde.Value.Date > _fechaHasta.Value.Date)
+        {
+            Snackbar.Add(
+                "La fecha desde no puede ser mayor que hasta.",
+                Severity.Warning);
+            return;
+        }
+
+        _buscando = true;
+
+        try
+        {
+            var filtro = new BuscarOperacionFacturableDto
+            {
+                CodOperacion = _tipo,
+                Moneda = Moneda,
+                FechaDesde = _fechaDesde,
+                FechaHasta = _fechaHasta,
+                Codigo = _codigo,
+                IdFacturaActual = IdFacturaActual
+            };
+
+            var registros = await FacturaServicioService
+                .BuscarOperacionesAsync(filtro);
+
+            // Excluir los que ya están en la factura.
+            _resultados = registros
+                .Where(x => !_agregadas.Contains(x.Clave))
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"Error al buscar operaciones: {ex}");
+
+            Snackbar.Add(
+                "No se pudieron consultar las operaciones.",
+                Severity.Error);
+        }
+        finally
+        {
+            _buscando = false;
+        }
+    }
+
+    private bool YaAgregado(OperacionFacturableDto item)
+    {
+        return _agregadas.Contains(item.Clave);
+    }
+
+    private bool EstaSeleccionado(OperacionFacturableDto item)
+    {
+        return _seleccionados.ContainsKey(item.Clave);
+    }
+
+    private void CambiarSeleccion(
+        OperacionFacturableDto item,
+        bool seleccionado)
+    {
+        if (YaAgregado(item))
+            return;
+
+        if (seleccionado)
+        {
+            _seleccionados.TryAdd(item.Clave, item);
+        }
+        else
+        {
+            _seleccionados.Remove(item.Clave);
+        }
+    }
+
+    private void AgregarSeleccionados()
+    {
+        if (_seleccionados.Count == 0)
+            return;
+
+        MudDialog.Close(
+            DialogResult.Ok(_seleccionados.Values.ToList()));
+    }
+
+    private void Cancelar()
+    {
+        MudDialog.Cancel();
+    }
+}

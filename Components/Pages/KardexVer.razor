@@ -6,8 +6,10 @@
 @using MudBlazor
 @using HsqvLogistica.Components.Pages.Components
 
+
 @inject IMovimientoService MovimientoService
 @inject NavigationManager Navigation
+@inject IUserSessionService UserSession
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
 
@@ -128,6 +130,32 @@
                                   ReadOnly />
                 </MudItem>
 
+
+                @* ========================================== *@
+                @* INFORMACIÓN COMERCIAL DEL SERVICIO          *@
+                @* ========================================== *@
+
+                <MudItem xs="12" sm="6" md="3">
+                    <MudNumericField T="decimal?"
+                                     Label="Costo del servicio"
+                                     Value="@_movimiento.CostoServicio"
+                                     Format="N2"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense"
+                                     Adornment="Adornment.Start"
+                                     AdornmentText="@(_movimiento.Moneda?.Trim() == "US" ? "US$" : "S/")"
+                                     ReadOnly="true" />
+                </MudItem>
+
+                <MudItem xs="12" sm="6" md="3">
+                    <MudTextField T="string"
+                                  Label="Moneda"
+                                  Value="@(_movimiento.Moneda?.Trim() == "US" ? "Dólares (US$)" : "Soles (S/)")"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  ReadOnly="true" />
+                </MudItem>
+
                 <MudItem xs="12" md="6">
                     <MudTextField Label="Observación"
                                   Value="@_movimiento.Observacion"
@@ -152,10 +180,28 @@
                 <MudDivider Class="my-4" />
 
                 <MovimientoDetalleGrid BloquearArticulos="true"
+                                       SoloLectura="true"
                                        @ref="_detalleGrid" />
             }
 
         }
+
+
+        @if (!_loading && _movimiento != null)
+        {
+            <MudDivider Class="my-5" />
+
+            <MudText Typo="Typo.h6" Class="mb-3">
+                Documentos del Movimiento
+            </MudText>
+
+            <DocumentosAdjuntos Proceso="MOVIMIENTO"
+                                IdRegistro="@_movimiento.Id"
+                                SoloLectura="@(_movimiento.Activo != true)"
+                                FechaCreacionRegistro="@_fechaCreacionMovimiento"
+                                UsuarioActual="@_usuarioActual" />
+        }
+
 
         <MudDivider Class="my-5" />
 
@@ -178,19 +224,46 @@
     MovimientoDto? _movimiento;
     MovimientoDetalleGrid? _detalleGrid;
 
+    private DateTime? _fechaCreacionMovimiento;
+    
+    private string? _usuarioActual;
+
     bool _loading = true;
     bool _detalleCargado = false;
 
+
     protected override async Task OnInitializedAsync()
     {
-         await base.OnInitializedAsync();
+        await base.OnInitializedAsync();
 
         if (!IsAuthorized)
+        {
+            _loading = false;
             return;
+        }
 
-        _movimiento = await MovimientoService.GetByIdAsync(Id);
-        _loading = false;
+        _loading = true;
+
+        try
+        {
+            // Obtener usuario autenticado
+            _usuarioActual = UserSession.UsuarioActual?.Usuario;
+
+            // Obtener movimiento registrado
+            _movimiento = await MovimientoService.GetByIdAsync(Id);
+
+            if (_movimiento != null)
+            {
+                // Fecha original de creación del movimiento
+                _fechaCreacionMovimiento = _movimiento.FechaCreacion;
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
+
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

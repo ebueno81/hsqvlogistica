@@ -80,6 +80,12 @@ builder.Services.AddScoped<IArticuloDisponibilidadService, ArticuloDisponibilida
 builder.Services.AddScoped<IArticuloStockService, ArticuloStockService>();
 builder.Services.AddScoped<FiltroStateService>();
 
+// ==========================================
+// FACTURACIÓN DE SERVICIOS
+// ==========================================
+builder.Services.AddScoped<IFacturaServicioRepository, FacturaServicioRepository>();
+builder.Services.AddScoped<IFacturaServicioService, FacturaServicioService>();
+
 // Documentos adjuntos (SQL Server)
 builder.Services.AddScoped<IDocumentoAdjuntoRepository, DocumentoAdjuntoRepository>();
 builder.Services.AddScoped<IDocumentoAdjuntoService, DocumentoAdjuntoService>();
@@ -137,6 +143,45 @@ if (!string.IsNullOrWhiteSpace(rutaClaves))
 }
 
 var app = builder.Build();
+
+
+
+if (app.Environment.IsProduction())
+{
+    var rutas = new[]
+    {
+        app.Configuration["GoogleDrive:PrivateStoragePath"],
+        app.Configuration["GoogleDrive:DataProtectionKeysPath"]
+    };
+
+    foreach (var ruta in rutas)
+    {
+        if (string.IsNullOrWhiteSpace(ruta))
+        {
+            throw new InvalidOperationException(
+                "Falta configurar una ruta privada de Google Drive.");
+        }
+
+        if (!Directory.Exists(ruta))
+        {
+            throw new DirectoryNotFoundException(
+                $"No existe el directorio: {ruta}");
+        }
+
+        // Archivo temporal de diagnóstico
+        var archivoPrueba = Path.Combine(
+            ruta,
+            "verificacion-hsqv.txt");
+
+        File.WriteAllText(
+            archivoPrueba,
+            $"HSQV Logística - Verificación correcta: {DateTime.Now:dd/MM/yyyy HH:mm:ss}");
+
+        app.Logger.LogInformation(
+            "Directorio privado de Google Drive validado correctamente.");
+    }
+}
+
 
 // ==========================================================
 // 6. CULTURA PERUANA

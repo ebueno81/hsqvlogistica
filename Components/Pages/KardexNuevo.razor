@@ -8,6 +8,7 @@
 @using HsqvLogistica.Models.DTOs.Clientes
 @using HsqvLogistica.Services.Interfaces
 @using MudBlazor
+@using Microsoft.AspNetCore.Components.Forms
 
 @inject IMovimientoService MovimientoService
 @inject IPedidoService PedidoService
@@ -15,6 +16,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject IUserSessionService UserSession
+@inject HsqvLogistica.Services.DocumentoAdjuntoUploadService UploadService
 
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6">
 
@@ -26,10 +28,10 @@
 
         <MudGrid Spacing="3">
             <MudItem xs="12" sm="4" md="3">
-                <MudDatePicker Label="Fecha Entrega"    
+                <MudDatePicker Label="Fecha Entrega"
                                @bind-Date="_fechaEntrega"
                                Color="Color.Info"
-                               Dense="true"/>
+                               Dense="true" />
             </MudItem>
             <!-- TIPO MOVIMIENTO -->
             <MudItem xs="12" sm="6" md="3">
@@ -87,7 +89,8 @@
                                       Adornment="Adornment.Start"
                                       AdornmentIcon="@Icons.Material.Filled.Person" />
                     </MudItem>
-                } else
+                }
+                else
                 {
                     <MudItem xs="12" md="6">
                         <HsqvLogistica.Components.Pages.Components.ClienteAutoComplete Disabled="false"
@@ -97,14 +100,61 @@
             </MudGrid>
         }
 
+
         <MudDivider Class="my-4" />
+
+        <MudText Typo="Typo.subtitle1"
+                 Class="mb-3">
+            Servicio logístico DORO
+        </MudText>
+
+        <MudGrid Spacing="3">
+
+            <MudItem xs="12" md="3">
+                <MudSelect T="string"
+                           Label="Moneda"
+                           @bind-Value="_moneda"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense">
+
+                    <MudSelectItem T="string" Value="@("MN")">
+                        Soles (PEN)
+                    </MudSelectItem>
+
+                    <MudSelectItem T="string" Value="@("ME")">
+                        Dólares (USD)
+                    </MudSelectItem>
+
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12" md="3">
+                <MudNumericField T="decimal?"
+                                 Label="Costo del servicio"
+                                 @bind-Value="_costoServicio"
+                                 Min="0"
+                                 Format="N2"
+                                 Variant="Variant.Outlined"
+                                 Margin="Margin.Dense" />
+            </MudItem>
+
+        </MudGrid>
+
+        <MudDivider Class="my-4" />
+
+
 
         <MovimientoDetalleGrid @ref="_detalleGrid"
                                BloquearArticulos="@(
                                        (_tipoMovimiento == "SAL" && _idMotivo == 1) ||
                                        (_tipoMovimiento == "ING" && _idMotivo == 2)
         )"
+                               PermitirEditarCantidad="@(
+                                       _tipoMovimiento == "ING" && _idMotivo == 2
+        )"
                                @key="@($"{_tipoMovimiento}-{_idMotivo}")" />
+
+
 
         <MudDivider Class="my-4" />
 
@@ -133,22 +183,102 @@
 
         </MudGrid>
 
-        <MudStack Direction="Row" Spacing="2" Class="mt-4">
 
-            <MudButton Color="Color.Info"
-                       Variant="Variant.Filled"
-                       Disabled="_saving"
-                       OnClick="Guardar">
-                @(_saving ? "Guardando..." : "Guardar")
-            </MudButton>
+        <MudDivider Class="my-4" />
 
-            <MudButton Color="Color.Default"
-                       Variant="Variant.Outlined"
-                       OnClick="@(() => Navigation.NavigateTo("/kardex"))">
-                Cancelar
-            </MudButton>
+        <MudText Typo="Typo.subtitle1" Class="mb-3">
+            Documentos del Movimiento
+        </MudText>
+
+
+        @if (_idMovimientoGuardado.HasValue)
+        {
+            <MudDivider Class="my-5" />
+
+            <MudAlert Severity="Severity.Success"
+                      Class="mb-4">
+                Movimiento N.º @_idMovimientoGuardado
+                registrado correctamente.
+            </MudAlert>
+
+            @if (_fechaCreacionMovimiento.HasValue)
+            {
+                @if (_documentosPreparados.Any())
+                {
+                    <MudAlert Severity="Severity.Warning"
+                              Class="mb-3">
+                        Existen documentos pendientes de subir.
+                    </MudAlert>
+
+                    <MudButton Color="Color.Warning"
+                               Variant="Variant.Outlined"
+                               Disabled="@_subiendoDocumentos"
+                               OnClick="SubirDocumentosPreparados"
+                               Class="mb-3">
+                        Reintentar documentos pendientes
+                    </MudButton>
+                }
+
+                <DocumentosAdjuntos Proceso="MOVIMIENTO"
+                                    IdRegistro="@_idMovimientoGuardado"
+                                    SoloLectura="false"
+                                    FechaCreacionRegistro="@_fechaCreacionMovimiento"
+                                    UsuarioActual="@UserSession.UsuarioActual?.Usuario" />
+            }
+
+      
+                }
+
+
+
+        <MudStack Direction="Row"
+                  Spacing="2"
+                  Class="mt-4">
+
+            @if (!_idMovimientoGuardado.HasValue)
+            {
+                <!-- ANTES DE REGISTRAR -->
+
+                <MudButton Color="Color.Info"
+                           Variant="Variant.Filled"
+                           FullWidth="true"
+                           Disabled="@_saving"
+                           OnClick="Guardar">
+
+                    @(_saving ? "Guardando..." : "Guardar")
+
+                </MudButton>
+
+                <MudButton Color="Color.Default"
+                           Variant="Variant.Outlined"
+                           FullWidth="true"
+                           Disabled="@_saving"
+                           OnClick="@(() => Navigation.NavigateTo("/kardex"))">
+
+                    Cancelar
+
+                </MudButton>
+            }
+            else
+            {
+                <!-- DESPUÉS DE REGISTRAR -->
+
+                <MudButton Color="Color.Primary"
+                           Variant="Variant.Filled"
+                           FullWidth="true"
+                           StartIcon="@Icons.Material.Filled.CheckCircle"
+                           Disabled="@(_saving || _subiendoDocumentos)"
+                           OnClick="@(() =>
+                                                  Navigation.NavigateTo(
+                                                      $"/kardex"))">
+
+                Finalizar
+
+                </MudButton>
+                        }
 
         </MudStack>
+
 
     </MudPaper>
 
@@ -161,7 +291,7 @@
     List<MotivoDto> _motivosFiltrados = new();
     ClientePedidoDto? _clienteSeleccionado;
 
-    int _idMotivo=0;
+    int _idMotivo = 0;
 
     int? _idPedido;
     string? _nroPedido;
@@ -170,13 +300,40 @@
     string? _cliente;
     int _idClienteHusqvarna = 149;
     string _clienteHusqvarna = "HUSQVARNA PERU";
-    string? _serieGuia="0000";
-    string? _nroGuia="00000000";
+    string? _serieGuia = "0000";
+    string? _nroGuia = "00000000";
     string? _observacion;
     DateTime? _fechaEntrega;
     bool _saving = false;
 
+    private decimal? _costoServicio;
+
+    private string _moneda = "MN";
+
+    private Dictionary<int, decimal> _cantidadesPendientes = new();
+
     MovimientoDetalleGrid? _detalleGrid;
+
+
+    private const long MaxDocumentoBytes = 10 * 1024 * 1024;
+    private const int MaxDocumentos = 5;
+
+    private int? _idMovimientoGuardado;
+    private DateTime? _fechaCreacionMovimiento;
+
+    private bool _subiendoDocumentos;
+    private readonly List<DocumentoPreparado> _documentosPreparados = new();
+
+    private sealed class DocumentoPreparado
+    {
+        public Guid Key { get; set; } = Guid.NewGuid();
+        public string Nombre { get; set; } = "";
+        public string TipoMime { get; set; } = "";
+        public string TipoDocumento { get; set; } = "OTRO";
+        public byte[] Contenido { get; set; } = Array.Empty<byte>();
+
+        public long Tamano => Contenido.LongLength;
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -187,10 +344,26 @@
 
         _fechaEntrega = DateTime.Today;
 
-        _motivos = (await MotivoService.GetAllAsync())
-            .Where(m => m.Activo == true)
-            .ToList();
+        try
+        {
+            _motivos = (await MotivoService.GetAllAsync())
+                .Where(m => m.Activo == true)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"ERROR AL CARGAR MOTIVOS: {ex}");
+
+            _motivos = new List<MotivoDto>();
+
+            Snackbar.Add(
+                "No se pudieron cargar los motivos. " +
+                "Revisa el registro de errores del servidor.",
+                Severity.Error);
+        }
     }
+
 
     void OnClienteSelected(ClientePedidoDto cliente)
     {
@@ -260,14 +433,37 @@
             _idCliente = pedido.IdCliente;
             _cliente = pedido.Cliente;
 
-            _detalleGrid?.SetDetalles(
-                pedido.Detalle.Select(d => new MovimientoDetalleDto
+
+            var esDevolucion =
+                _tipoMovimiento == "ING" &&
+                _idMotivo == 2;
+
+            // Agrupar los detalles por artículo.
+            var detallesPedido = pedido.Detalle
+                .Where(d => d.IdArticulo.HasValue)
+                .GroupBy(d => d.IdArticulo!.Value)
+                .Select(g => new MovimientoDetalleDto
                 {
-                    IdArticulo = d.IdArticulo ?? 0,
-                    Articulo = d.Articulo,
-                    Cantidad = d.Cantidad
-                }).ToList()
-            );
+                    IdArticulo = g.Key,
+                    Articulo = g.First().Articulo,
+
+                    Cantidad = esDevolucion
+                        ? g.Sum(d =>
+                            d.Cantidad - d.CantidadDevuelta)
+                        : g.Sum(d => d.Cantidad)
+                })
+                .Where(d => d.Cantidad > 0)
+                .ToList();
+
+            // Guardar las cantidades máximas
+            // permitidas por artículo.
+            _cantidadesPendientes = esDevolucion
+                ? detallesPedido.ToDictionary(
+                    d => d.IdArticulo,
+                    d => d.Cantidad)
+                : new Dictionary<int, decimal>();
+
+            _detalleGrid?.SetDetalles(detallesPedido);
 
             StateHasChanged();
 
@@ -287,6 +483,7 @@
         _idCliente = null;
         _cliente = string.Empty;
         _clienteSeleccionado = null;
+        _cantidadesPendientes.Clear();
 
         // Limpia el detalle del grid
         _detalleGrid?.SetDetalles(new List<MovimientoDetalleDto>());
@@ -302,91 +499,234 @@
         _cliente = cliente?.Nombre;
     }
 
-    async Task Guardar()
+
+    private async Task Guardar()
     {
-        if (_saving)
+        // ==========================================
+        // EVITAR REGISTROS DUPLICADOS
+        // ==========================================
+
+        if (_saving || _idMovimientoGuardado.HasValue)
             return;
 
         _saving = true;
 
         try
         {
-            #region Validaciones
+            // ==========================================
+            // 1. VALIDACIONES GENERALES
+            // ==========================================
 
             if (string.IsNullOrWhiteSpace(_tipoMovimiento))
             {
-                Snackbar.Add("Debe seleccionar el tipo de movimiento", Severity.Warning);
+                Snackbar.Add(
+                    "Debe seleccionar el tipo de movimiento.",
+                    Severity.Warning);
                 return;
             }
 
             if (_idMotivo == 0)
             {
-                Snackbar.Add("Debe seleccionar un motivo", Severity.Warning);
+                Snackbar.Add(
+                    "Debe seleccionar un motivo.",
+                    Severity.Warning);
                 return;
             }
 
-            if (_tipoMovimiento == "SAL" &&
-                _idMotivo == 1 &&
-                string.IsNullOrWhiteSpace(_nroPedido))
+            if (!_fechaEntrega.HasValue)
             {
-                Snackbar.Add("Debe ingresar el número de pedido", Severity.Warning);
+                Snackbar.Add(
+                    "Debe seleccionar la fecha del movimiento.",
+                    Severity.Warning);
                 return;
             }
 
-            // Validamos que solo bloquee cuando sea ingreso por devolucion del cliente
-            if (_tipoMovimiento == "ING" && _idMotivo == 2  && _idCliente is null)
+            bool esSalidaPedido =
+                _tipoMovimiento == "SAL" &&
+                _idMotivo == 1;
+
+            bool esDevolucion =
+                _tipoMovimiento == "ING" &&
+                _idMotivo == 2;
+
+            // ==========================================
+            // 2. VALIDAR PEDIDO
+            // ==========================================
+
+            if (esSalidaPedido || esDevolucion)
             {
-                Snackbar.Add("Debe seleccionar un cliente", Severity.Warning);
+                if (!_idPedido.HasValue ||
+                    _idPedido.Value <= 0)
+                {
+                    Snackbar.Add(
+                        "Debe buscar y seleccionar un pedido válido.",
+                        Severity.Warning);
+                    return;
+                }
+            }
+
+            // ==========================================
+            // 3. VALIDAR CLIENTE
+            // ==========================================
+
+            if (esDevolucion && !_idCliente.HasValue)
+            {
+                Snackbar.Add(
+                    "Debe seleccionar un cliente válido.",
+                    Severity.Warning);
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(_serieGuia) || _serieGuia.Length <= 3)
+            // ==========================================
+            // 4. VALIDAR GUIA
+            // ==========================================
+
+            if (string.IsNullOrWhiteSpace(_serieGuia) ||
+                _serieGuia.Trim().Length < 4)
             {
-                Snackbar.Add("La serie de guía debe tener exactamente 4 caracteres como mínimo.", Severity.Warning);
+                Snackbar.Add(
+                    "La serie de guía debe tener como mínimo " +
+                    "4 caracteres.",
+                    Severity.Warning);
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(_nroGuia))
             {
-                Snackbar.Add("Debe ingresar el número de guía.", Severity.Warning);
+                Snackbar.Add(
+                    "Debe ingresar el número de guía.",
+                    Severity.Warning);
                 return;
             }
 
-            var detalles = _detalleGrid?.GetDetalles() ?? new();
+            // ==========================================
+            // 5. OBTENER DETALLE DE ARTICULOS
+            // ==========================================
+
+            var detallesOriginales =
+                _detalleGrid?.GetDetalles()
+                ?? new List<MovimientoDetalleDto>();
+
+            // No permitir cantidades negativas,
+            // incluso en las líneas que se van a omitir.
+            if (detallesOriginales.Any(d => d.Cantidad < 0))
+            {
+                Snackbar.Add(
+                    "No se permiten cantidades negativas.",
+                    Severity.Warning);
+                return;
+            }
+
+            // En devoluciones parciales, las líneas
+            // en cero no se registran en el Kardex.
+            var detalles = esDevolucion
+                ? detallesOriginales
+                    .Where(d => d.Cantidad > 0)
+                    .ToList()
+                : detallesOriginales.ToList();
 
             if (!detalles.Any())
             {
-                Snackbar.Add("Debe ingresar al menos un artículo.", Severity.Warning);
+                Snackbar.Add(
+                    esDevolucion
+                        ? "Debe indicar al menos un artículo " +
+                          "con cantidad a devolver mayor que cero."
+                        : "Debe ingresar al menos un artículo.",
+                    Severity.Warning);
                 return;
             }
 
             if (TieneArticulosRepetidos(detalles))
             {
-                Snackbar.Add("Existen artículos repetidos. Debe consolidar las cantidades.", Severity.Warning);
+                Snackbar.Add(
+                    "Existen artículos repetidos. " +
+                    "Debe consolidar las cantidades.",
+                    Severity.Warning);
                 return;
             }
 
             if (TieneArticulosVacios(detalles))
             {
-                Snackbar.Add("Existen filas sin artículo seleccionado.", Severity.Warning);
+                Snackbar.Add(
+                    "Existen filas sin artículo seleccionado.",
+                    Severity.Warning);
                 return;
             }
 
             if (TieneCantidadesInvalidas(detalles))
             {
-                Snackbar.Add("Existen artículos con cantidad inválida.", Severity.Warning);
+                Snackbar.Add(
+                    "Existen artículos con cantidad inválida.",
+                    Severity.Warning);
                 return;
             }
 
-            if (_tipoMovimiento == "SAL" &&
-                _idMotivo == 1 &&
-                _idPedido is null)
+            // ==========================================
+            // 6. VALIDAR DEVOLUCIONES PARCIALES
+            // ==========================================
+
+            if (esDevolucion)
             {
-                Snackbar.Add("Debe buscar un pedido válido.", Severity.Warning);
+                foreach (var detalle in detalles)
+                {
+                    if (!_cantidadesPendientes.TryGetValue(
+                            detalle.IdArticulo,
+                            out var cantidadPendiente))
+                    {
+                        Snackbar.Add(
+                            $"El artículo {detalle.Articulo} " +
+                            "no pertenece a los pendientes del pedido.",
+                            Severity.Warning);
+                        return;
+                    }
+
+                    if (detalle.Cantidad > cantidadPendiente)
+                    {
+                        Snackbar.Add(
+                            $"El artículo {detalle.Articulo} " +
+                            $"tiene un máximo pendiente de " +
+                            $"{cantidadPendiente:N2}.",
+                            Severity.Warning);
+                        return;
+                    }
+                }
+            }
+
+            // ==========================================
+            // 7. VALIDAR COSTO Y MONEDA
+            // ==========================================
+
+            if (_costoServicio.HasValue &&
+                _costoServicio.Value < 0)
+            {
+                Snackbar.Add(
+                    "El costo del servicio no puede ser negativo.",
+                    Severity.Warning);
                 return;
             }
 
-            #endregion
+            if (_moneda != "MN" && _moneda != "ME")
+            {
+                Snackbar.Add(
+                    "Seleccione una moneda válida.",
+                    Severity.Warning);
+                return;
+            }
+
+            var usuario =
+                UserSession.UsuarioActual?.Usuario;
+
+            if (string.IsNullOrWhiteSpace(usuario))
+            {
+                Snackbar.Add(
+                    "No se identificó al usuario actual.",
+                    Severity.Error);
+                return;
+            }
+
+            // ==========================================
+            // 8. CONSTRUIR MOVIMIENTO DTO
+            // ==========================================
 
             var movimiento = new MovimientoDto
             {
@@ -394,56 +734,169 @@
                 IdMotivo = _idMotivo,
 
                 IdPedido = _idPedido,
-                IdCliente = _idCliente ?? _idClienteHusqvarna,
-                Cliente = string.IsNullOrWhiteSpace(_cliente) ? _clienteHusqvarna : _cliente,
+
+                IdCliente =
+                    _idCliente ?? _idClienteHusqvarna,
+
+                Cliente =
+                    string.IsNullOrWhiteSpace(_cliente)
+                        ? _clienteHusqvarna
+                        : _cliente,
 
                 IdAlmacen = 1,
 
-                Fecha = _fechaEntrega.HasValue ? DateOnly.FromDateTime(_fechaEntrega.Value) : default,
+                Fecha = DateOnly.FromDateTime(
+                    _fechaEntrega.Value),
 
                 SerieGuia = TextHelper.Upper(_serieGuia),
                 NroGuia = TextHelper.Upper(_nroGuia),
 
                 Observacion = _observacion,
 
+                CostoServicio = _costoServicio,
+                Moneda = _moneda,
+
                 Activo = true,
+                Usuario = usuario,
 
-                Usuario = UserSession.UsuarioActual.Usuario,
-
+                // Incluye cantidades y observaciones
+                // por artículo.
                 Detalles = detalles
             };
 
-            var idMovimiento = await MovimientoService.CreateAsync(movimiento);
+            // ==========================================
+            // 9. REGISTRAR MOVIMIENTO Y STOCK
+            // ==========================================
+
+            var idMovimiento =
+                await MovimientoService.CreateAsync(movimiento);
 
             if (idMovimiento <= 0)
             {
-                Snackbar.Add("No se pudo registrar el movimiento.", Severity.Error);
+                Snackbar.Add(
+                    "No se pudo registrar el movimiento.",
+                    Severity.Error);
                 return;
             }
 
-            //Actualizar estado del pedido
-            if (_idPedido > 0)
+            // A partir de aquí el movimiento existe.
+            // Bloquear cualquier segundo registro.
+            _idMovimientoGuardado = idMovimiento;
+
+            Snackbar.Add(
+                $"Movimiento N.º {idMovimiento} registrado correctamente.",
+                Severity.Success);
+
+            // ==========================================
+            // 10. ACTUALIZAR ESTADO DE SALIDA
+            // ==========================================
+
+            // Las devoluciones se actualizan dentro
+            // de MovimientoRepository mediante
+            // usp_RecalcularDevolucionesPedido.
+            //
+            // Esta actualización de SALIDA sigue siendo
+            // temporal, hasta integrarla a la transacción.
+
+            if (esSalidaPedido)
             {
-                var estadoPedido = _tipoMovimiento == "SAL" ? 2 : 3;
-
-                var actualizado = await actualizarEstadoPedido(
-                    (int)_idPedido,
-                    estadoPedido,
-                    UserSession.UsuarioActual.Usuario);
-
-                if (actualizado)
+                try
                 {
-                    Snackbar.Add("Se registró el movimiento pero no se pudo actualizar el estado del pedido.", Severity.Success);
+                    var actualizado =
+                        await actualizarEstadoPedido(
+                            _idPedido!.Value,
+                            2,
+                            usuario);
+
+                    if (!actualizado)
+                    {
+                        Snackbar.Add(
+                            "El movimiento se registró, pero " +
+                            "no se confirmó la actualización " +
+                            "del estado del pedido.",
+                            Severity.Warning);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine(
+                        $"Error al actualizar pedido: {ex}");
+
+                    Snackbar.Add(
+                        "El movimiento se registró, pero ocurrió " +
+                        "un error al actualizar el estado del pedido.",
+                        Severity.Warning);
                 }
             }
 
-            Snackbar.Add("Movimiento registrado correctamente.", Severity.Success);
+            // ==========================================
+            // 11. RECUPERAR FECHA ORIGINAL
+            // ==========================================
 
-            Navigation.NavigateTo("/kardex");
+            try
+            {
+                var registrado =
+                    await MovimientoService.GetByIdAsync(
+                        idMovimiento);
+
+                _fechaCreacionMovimiento =
+                    registrado?.FechaCreacion;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(
+                    $"Error recuperando movimiento: {ex}");
+            }
+
+            // ==========================================
+            // 12. SUBIR DOCUMENTOS PREPARADOS
+            // ==========================================
+
+            if (_documentosPreparados.Any())
+            {
+                if (_fechaCreacionMovimiento.HasValue &&
+                    _fechaCreacionMovimiento.Value != default)
+                {
+                    await SubirDocumentosPreparados();
+                }
+                else
+                {
+                    Snackbar.Add(
+                        "El movimiento se registró, pero no " +
+                        "se pudo obtener la fecha de creación " +
+                        "para subir los documentos.",
+                        Severity.Warning);
+                }
+            }
+
+            // ==========================================
+            // 13. TERMINAR SIN SALIR DEL FORMULARIO
+            // ==========================================
+
+            // No navegar todavía a /kardex.
+            // Se mostrará el área documental y
+            // el botón Finalizar.
+
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+            Console.Error.WriteLine(
+                $"Error registrando movimiento: {ex}");
+
+            if (_idMovimientoGuardado.HasValue)
+            {
+                Snackbar.Add(
+                    "El movimiento ya está registrado, " +
+                    "pero ocurrió un problema durante " +
+                    "las operaciones posteriores.",
+                    Severity.Warning);
+            }
+            else
+            {
+                Snackbar.Add(
+                    $"No se pudo registrar el movimiento: {ex.Message}",
+                    Severity.Error);
+            }
         }
         finally
         {
@@ -459,7 +912,7 @@
     bool TieneArticulosRepetidos(List<MovimientoDetalleDto> detalles)
     {
         return detalles
-       .Where(d => d.IdArticulo > 0)  
+       .Where(d => d.IdArticulo > 0)
        .GroupBy(d => d.IdArticulo)
        .Any(g => g.Count() > 1);
     }
@@ -507,4 +960,171 @@
             _ = BuscarPedido();
         }
     }
+
+
+    private async Task SeleccionarDocumentos(
+        InputFileChangeEventArgs e)
+    {
+        var espacioDisponible =
+            MaxDocumentos - _documentosPreparados.Count;
+
+        if (espacioDisponible <= 0)
+        {
+            Snackbar.Add(
+                "Solo puedes adjuntar hasta 5 documentos.",
+                Severity.Warning);
+            return;
+        }
+
+        var archivos = e.GetMultipleFiles(MaxDocumentos);
+
+        foreach (var archivo in archivos)
+        {
+            if (_documentosPreparados.Count >= MaxDocumentos)
+                break;
+
+            if (archivo.Size <= 0 ||
+                archivo.Size > MaxDocumentoBytes)
+            {
+                Snackbar.Add(
+                    $"El archivo {archivo.Name} supera los 10 MB " +
+                    "o está vacío.",
+                    Severity.Warning);
+                continue;
+            }
+
+            var extension = Path.GetExtension(
+                archivo.Name).ToLowerInvariant();
+
+            var mime = extension switch
+            {
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".pdf" => "application/pdf",
+                _ => null
+            };
+
+            if (mime is null)
+            {
+                Snackbar.Add(
+                    $"Formato no permitido: {archivo.Name}",
+                    Severity.Warning);
+                continue;
+            }
+
+            try
+            {
+                await using var stream =
+                    archivo.OpenReadStream(MaxDocumentoBytes);
+
+                using var memoria = new MemoryStream();
+                await stream.CopyToAsync(memoria);
+
+                _documentosPreparados.Add(
+                    new DocumentoPreparado
+                    {
+                        Nombre = archivo.Name,
+                        TipoMime = mime,
+                        TipoDocumento =
+                            mime.StartsWith("image/")
+                                ? "FOTO"
+                                : "OTRO",
+                        Contenido = memoria.ToArray()
+                    });
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(
+                    $"Error preparando documento: {ex}");
+
+                Snackbar.Add(
+                    $"No se pudo preparar {archivo.Name}.",
+                    Severity.Error);
+            }
+        }
+    }
+
+    private void QuitarDocumento(
+        DocumentoPreparado documento)
+    {
+        if (_saving || _subiendoDocumentos)
+            return;
+
+        _documentosPreparados.Remove(documento);
+    }
+
+
+    private async Task SubirDocumentosPreparados()
+    {
+        if (!_idMovimientoGuardado.HasValue ||
+            !_fechaCreacionMovimiento.HasValue ||
+            _subiendoDocumentos)
+        {
+            return;
+        }
+
+        _subiendoDocumentos = true;
+
+        try
+        {
+            int exitosos = 0;
+            int fallidos = 0;
+
+            foreach (var documento in
+                     _documentosPreparados.ToList())
+            {
+                try
+                {
+                    using var stream = new MemoryStream(
+                        documento.Contenido,
+                        writable: false);
+
+                    await UploadService.SubirAsync(
+                        proceso: "MOVIMIENTO",
+                        idRegistro: _idMovimientoGuardado.Value,
+                        fechaCreacionRegistro:
+                            _fechaCreacionMovimiento.Value,
+                        tipoDocumento: documento.TipoDocumento,
+                        nombreOriginal: documento.Nombre,
+                        tipoMime: documento.TipoMime,
+                        contenido: stream,
+                        tamanoBytes: documento.Tamano,
+                        usuario: UserSession.UsuarioActual!.Usuario
+                    );
+
+                    // Solo quitar después de subir correctamente.
+                    _documentosPreparados.Remove(documento);
+
+                    exitosos++;
+                }
+                catch (Exception ex)
+                {
+                    fallidos++;
+
+                    Console.Error.WriteLine(
+                        $"Error al subir {documento.Nombre}: {ex}");
+                }
+            }
+
+            if (exitosos > 0)
+            {
+                Snackbar.Add(
+                    $"{exitosos} documento(s) subido(s) correctamente.",
+                    Severity.Success);
+            }
+
+            if (fallidos > 0)
+            {
+                Snackbar.Add(
+                    $"{fallidos} documento(s) no pudieron subirse. " +
+                    "Puedes reintentar sin registrar otro movimiento.",
+                    Severity.Warning);
+            }
+        }
+        finally
+        {
+            _subiendoDocumentos = false;
+        }
+    }
+
 }

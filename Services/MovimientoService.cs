@@ -1,6 +1,5 @@
 ﻿using HsqvLogistica.Mappers;
 using HsqvLogistica.Models.DTOs.Movimientos;
-using HsqvLogistica.Models.Entities.Store;
 using HsqvLogistica.Repositories.Interfaces;
 using HsqvLogistica.Services.Interfaces;
 
@@ -42,6 +41,7 @@ namespace HsqvLogistica.Services
         public async Task<bool> AnularMovimiento(int id, string usuarioModifica)
         => await _repository.AnularMovimiento(id, usuarioModifica);
 
+
         public async Task<MovimientoDto?> GetByIdAsync(int id)
         {
             var entity = await _repository.GetByIdAsync(id);
@@ -49,35 +49,28 @@ namespace HsqvLogistica.Services
             if (entity == null)
                 return null;
 
-            return new MovimientoDto
-            {
-                Id = entity.Id,
-
-                // Tipo se obtiene del motivo (ING / SAL)
-                Tipo = entity.IdMotivoNavigation?.TipoMov,
-
-                IdMotivo = entity.IdMotivo ?? 0,
-                IdPedido = entity.IdPedido,
-                Motivo = entity.IdMotivoNavigation?.Descripcion,
-
-                IdCliente = entity.IdCliente,
-                Cliente = entity.Cliente,
-
-                Fecha = (DateOnly)entity.Fecha,
-
-                SerieGuia = entity.SerieGuia,
-                NroGuia = entity.NroGuia,
-                Activo = entity.Activo,
-                Observacion = entity.Detalles,
-
-                Detalles = entity.MovimientoDetalles.Select(d => new MovimientoDetalleDto
-                {
-                    IdArticulo = d.IdArticulo ?? 0,
-                    Articulo = d.IdArticuloNavigation?.Descripcion ?? "", // ✅ SEGURO
-                    Cantidad = d.Cantidad ?? 0
-                }).ToList()
-            };
+            return MovimientoMapper.ToDto(entity);
         }
+
+
+        public async Task<bool> UpdateDatosAdministrativosAsync(
+            MovimientoEditarDto dto,
+            string usuarioModifica)
+        {
+            if (dto.Id <= 0)
+                throw new InvalidOperationException(
+                    "El identificador del movimiento no es válido.");
+
+            return await _repository.UpdateDatosAdministrativosAsync(
+                dto,
+                usuarioModifica);
+        }
+
+        public Task<bool> EstaFacturadoAsync(int idMovimiento)
+        {
+            return _repository.EstaFacturadoAsync(idMovimiento);
+        }
+
     }
 
 }

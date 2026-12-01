@@ -1,0 +1,11 @@
+﻿@page "/facturacion/ver/{Id:int}"
+@inherits SecurePageBase
+
+<FacturaServicioFormulario
+    Modo="VER"
+    IdFactura="@Id" />
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+}

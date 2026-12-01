@@ -40,17 +40,38 @@ public class DocumentoAdjuntoUploadService
         tipoDocumento = tipoDocumento?.Trim().ToUpperInvariant() ?? "";
         tipoMime = tipoMime?.Trim().ToLowerInvariant() ?? "";
 
-        if (proceso != "GARANTIA")
+        // ==========================================
+        // 1. VALIDAR PROCESO
+        // ==========================================
+
+        if (proceso != "GARANTIA" &&
+            proceso != "MOVIMIENTO")
+        {
             throw new ArgumentException(
-                "Por ahora solo se admite GARANTIA.");
+                "Proceso no permitido para documentos adjuntos.");
+        }
 
         if (idRegistro <= 0)
+        {
             throw new ArgumentException(
-                "Debe guardar primero la garantía.");
+                "Debe guardar primero el registro.");
+        }
 
         if (fechaCreacionRegistro == default)
+        {
             throw new ArgumentException(
-                "Debe indicar la fecha de creación de la garantía.");
+                "Debe indicar la fecha de creación del registro.");
+        }
+
+        if (string.IsNullOrWhiteSpace(usuario))
+        {
+            throw new ArgumentException(
+                "No se identificó al usuario.");
+        }
+
+        // ==========================================
+        // 2. VALIDAR TIPO DE DOCUMENTO
+        // ==========================================
 
         var tipos = new[]
         {
@@ -58,12 +79,20 @@ public class DocumentoAdjuntoUploadService
         };
 
         if (!tipos.Contains(tipoDocumento))
+        {
             throw new ArgumentException(
                 "Tipo de documento no permitido.");
+        }
+
+        // ==========================================
+        // 3. VALIDAR ARCHIVO
+        // ==========================================
 
         if (tamanoBytes <= 0 || tamanoBytes > MaxBytes)
+        {
             throw new ArgumentException(
                 "El archivo debe tener como máximo 10 MB.");
+        }
 
         var extension = Path.GetExtension(nombreOriginal)
             .ToLowerInvariant();
@@ -78,22 +107,46 @@ public class DocumentoAdjuntoUploadService
         };
 
         if (tipoMime != mimeEsperado)
+        {
             throw new ArgumentException(
                 "El tipo MIME no coincide con la extensión.");
+        }
 
-        await using var db = await _factory
-            .CreateDbContextAsync(ct);
+        await using var db =
+            await _factory.CreateDbContextAsync(ct);
 
-        // Confirmar que la garantía existe.
-        var existe = await db.Set<Garantium>()
-            .AsNoTracking()
-            .AnyAsync(x => x.Id == idRegistro, ct);
+        // ==========================================
+        // 4. VALIDAR EXISTENCIA DEL REGISTRO
+        // ==========================================
+
+        bool existe = proceso switch
+        {
+            "GARANTIA" => await db.Set<Garantium>()
+                .AsNoTracking()
+                .AnyAsync(
+                    x => x.Id == idRegistro,
+                    ct),
+
+            "MOVIMIENTO" => await db.Set<Movimiento>()
+                .AsNoTracking()
+                .AnyAsync(
+                    x => x.Id == idRegistro &&
+                         x.Activo == true,
+                    ct),
+
+            _ => false
+        };
 
         if (!existe)
+        {
             throw new InvalidOperationException(
-                "La garantía no existe.");
+                "El registro no existe o no permite adjuntar documentos.");
+        }
 
-        // Copia controlada para validar la firma del archivo.
+        // ==========================================
+        // 5. VALIDAR FIRMA DEL ARCHIVO
+        // ==========================================
+
         using var memoria = new MemoryStream();
 
         await contenido.CopyToAsync(memoria, ct);
@@ -120,7 +173,8 @@ public class DocumentoAdjuntoUploadService
             "image/png" =>
                 bytes.Length >= 8 &&
                 bytes.AsSpan(0, 8).SequenceEqual(
-                    new byte[] {
+                    new byte[]
+                    {
                         137, 80, 78, 71, 13, 10, 26, 10
                     }),
 
@@ -135,25 +189,42 @@ public class DocumentoAdjuntoUploadService
         };
 
         if (!archivoValido)
+        {
             throw new InvalidOperationException(
                 "El contenido no corresponde al formato indicado.");
+        }
 
         memoria.Position = 0;
 
-        // Crear carpeta GARANTIA/AÑO/MES/GAR-ID.
-        var idCarpeta = await _drive.ObtenerCarpetaProcesoAsync(
-            proceso,
-            idRegistro,
-            fechaCreacionRegistro,
-            ct);
+        // ==========================================
+        // 6. CREAR CARPETA EN GOOGLE DRIVE
+        // ==========================================
 
-        // Subir primero a Drive.
-        var archivoDrive = await _drive.SubirArchivoAsync(
-            memoria,
-            nombreOriginal,
-            mimeEsperado,
-            idCarpeta,
-            ct);
+        // La fecha debe corresponder a la creación
+        // original del registro, no a DateTime.Now.
+
+        var idCarpeta =
+            await _drive.ObtenerCarpetaProcesoAsync(
+                proceso,
+                idRegistro,
+                fechaCreacionRegistro,
+                ct);
+
+        // ==========================================
+        // 7. SUBIR ARCHIVO A GOOGLE DRIVE
+        // ==========================================
+
+        var archivoDrive =
+            await _drive.SubirArchivoAsync(
+                memoria,
+                nombreOriginal,
+                mimeEsperado,
+                idCarpeta,
+                ct);
+
+        // ==========================================
+        // 8. REGISTRAR METADATOS EN SQL SERVER
+        // ==========================================
 
         try
         {
@@ -178,13 +249,17 @@ public class DocumentoAdjuntoUploadService
             };
 
             db.Set<DocumentoAdjunto>().Add(entidad);
+
             await db.SaveChangesAsync(ct);
 
             return entidad.Id;
         }
         catch
         {
-            // Compensar si SQL falla después de subir a Drive.
+            // ==========================================
+            // 9. COMPENSAR SI FALLA SQL SERVER
+            // ==========================================
+
             try
             {
                 await _drive.EliminarArchivoAsync(

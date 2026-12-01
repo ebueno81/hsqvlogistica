@@ -13,6 +13,8 @@ public partial class PedidoDetalle
 
     public decimal? Cantidad { get; set; }
 
+    public decimal CantidadDevuelta { get; set; } = 0m;
+
     public decimal? PrecioMn { get; set; }
 
     public decimal? PrecioUs { get; set; }

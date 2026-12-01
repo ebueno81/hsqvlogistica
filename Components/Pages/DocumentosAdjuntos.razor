@@ -414,6 +414,8 @@
     [Parameter]
     public string? UsuarioActual { get; set; }
 
+    [Parameter]
+    public int MaxArchivosPermitidos { get; set; } = 10;
 
     // ==========================================
     // CONFIGURACION
@@ -421,8 +423,7 @@
 
     private const long MaxBytes = 10 * 1024 * 1024;
     private const long MaxPreviewBytes = 2 * 1024 * 1024;
-    private const int MaxArchivos = 10;
-
+    
 
     // ==========================================
     // VARIABLES
@@ -641,6 +642,7 @@
     // SELECCIONAR ARCHIVOS
     // ==========================================
 
+
     private async Task SeleccionarArchivos(
         InputFileChangeEventArgs e)
     {
@@ -649,31 +651,80 @@
 
         _error = null;
 
+        // ==========================================
+        // 1. DETERMINAR LÍMITE DE ARCHIVOS
+        // ==========================================
+
+        int maximo = Math.Max(1, MaxArchivosPermitidos);
+
+        // Los documentos ya registrados cuentan
+        // dentro del límite permitido.
+        int documentosRegistrados = _documentos.Count;
+
+        int disponibles = maximo - documentosRegistrados;
+
+        if (disponibles <= 0)
+        {
+            _error = maximo == 1
+                ? "Este registro ya tiene un documento adjunto."
+                : $"Este registro ya tiene el máximo de {maximo} archivos.";
+
+            return;
+        }
+
+        // ==========================================
+        // 2. OBTENER ARCHIVOS SELECCIONADOS
+        // ==========================================
+
         IReadOnlyList<IBrowserFile> seleccionados;
 
         try
         {
-            seleccionados = e.GetMultipleFiles(MaxArchivos);
+            // Usamos maximo, no disponibles, para poder
+            // mostrar un mensaje claro si supera el límite.
+            seleccionados = e.GetMultipleFiles(maximo);
         }
         catch (InvalidOperationException)
         {
-            _error = "Selecciona un máximo de 10 archivos.";
+            _error = maximo == 1
+                ? "Solo puedes seleccionar un archivo."
+                : $"Selecciona un máximo de {maximo} archivos.";
+
             return;
         }
 
-        // La nueva selección sustituye a la anterior.
-        // Evita conservar referencias IBrowserFile
+        if (seleccionados.Count > disponibles)
+        {
+            _error = disponibles == 1
+                ? "Solo puedes agregar un archivo adicional."
+                : $"Solo puedes agregar {disponibles} archivos adicionales.";
+
+            return;
+        }
+
+        // ==========================================
+        // 3. LIMPIAR SELECCIÓN ANTERIOR
+        // ==========================================
+
+        // La nueva selección reemplaza la anterior.
+        // Evita mantener referencias IBrowserFile
         // de un InputFile que ha cambiado.
         _archivos.Clear();
 
+        // ==========================================
+        // 4. VALIDAR CADA ARCHIVO
+        // ==========================================
+
         foreach (var archivo in seleccionados)
         {
+            // VALIDAR TAMAÑO
             if (archivo.Size <= 0 || archivo.Size > MaxBytes)
             {
                 _error = $"Tamaño no permitido: {archivo.Name}";
                 continue;
             }
 
+            // VALIDAR EXTENSIÓN
             var extension = Path.GetExtension(
                 archivo.Name).ToLowerInvariant();
 
@@ -691,6 +742,7 @@
                 continue;
             }
 
+            // VALIDAR TIPO MIME
             if (!string.Equals(
                     archivo.ContentType,
                     mimeEsperado,
@@ -699,6 +751,10 @@
                 _error = $"Tipo de archivo no válido: {archivo.Name}";
                 continue;
             }
+
+            // ==========================================
+            // 5. IDENTIFICAR TIPO DE DOCUMENTO
+            // ==========================================
 
             var tipoDocumento = extension == ".pdf"
                 ? "OTRO"
@@ -712,7 +768,10 @@
                 TipoDocumento = tipoDocumento
             };
 
-            // Vista previa de fotografías pequeñas
+            // ==========================================
+            // 6. GENERAR VISTA PREVIA DE IMÁGENES
+            // ==========================================
+
             if (tipoDocumento == "FOTO" &&
                 archivo.Size <= MaxPreviewBytes)
             {
@@ -737,10 +796,13 @@
                 }
             }
 
+            // ==========================================
+            // 7. AGREGAR ARCHIVO TEMPORAL
+            // ==========================================
+
             _archivos.Add(temporal);
         }
     }
-
 
     // ==========================================
     // SUBIR ARCHIVOS A GOOGLE DRIVE Y SQL
@@ -766,6 +828,29 @@
         if (string.IsNullOrWhiteSpace(UsuarioActual))
         {
             _error = "No se identificó al usuario actual.";
+            return;
+        }
+
+
+        // ==========================================
+        // VALIDAR CANTIDAD MÁXIMA DE DOCUMENTOS
+        // ==========================================
+
+        // Consultar nuevamente los documentos registrados
+        // para evitar trabajar con una lista desactualizada.
+        await CargarDocumentosAsync();
+
+        int maximo = Math.Max(1, MaxArchivosPermitidos);
+
+        int totalArchivos =
+            _documentos.Count + _archivos.Count;
+
+        if (totalArchivos > maximo)
+        {
+            _error = maximo == 1
+                ? "Esta factura ya tiene un comprobante adjunto."
+                : $"Este registro solo permite {maximo} archivos.";
+
             return;
         }
 

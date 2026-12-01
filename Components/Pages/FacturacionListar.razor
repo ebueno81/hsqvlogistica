@@ -1,0 +1,566 @@
+﻿@page "/facturacion"
+@inherits SecurePageBase
+
+@using HsqvLogistica.Models.DTOs.Facturacion
+@using HsqvLogistica.Services.Interfaces
+@using MudBlazor
+
+@inject IFacturaServicioService FacturaServicioService
+@inject IUserSessionService UserSession
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6">
+
+    <!-- ========================================= -->
+    <!-- CABECERA                                  -->
+    <!-- ========================================= -->
+
+    <MudStack Direction="Row"
+              Justify="Justify.SpaceBetween"
+              AlignItems="AlignItems.Center"
+              Class="mb-4">
+
+        <MudText Typo="Typo.h5">
+            Facturación de Servicios
+        </MudText>
+
+        @if (PuedeRegistrar)
+        {
+            <MudButton Color="Color.Primary"
+                       Variant="Variant.Filled"
+                       StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="NuevaFactura">
+                Nueva Factura
+            </MudButton>
+        }
+
+    </MudStack>
+
+    <!-- ========================================= -->
+    <!-- FILTROS                                   -->
+    <!-- ========================================= -->
+
+    <MudPaper Class="pa-4 mb-4" Elevation="2">
+
+        <MudGrid Spacing="2"
+                 AlignItems="AlignItems.End">
+
+            <MudItem xs="12" md="3">
+
+                <MudTextField T="string"
+                              Label="Número de Factura"
+                              @bind-Value="_nroFactura"
+                              Variant="Variant.Text"
+                              Margin="Margin.Dense"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true" />
+
+            </MudItem>
+
+            <MudItem xs="12" md="2">
+
+                <MudDatePicker Label="Desde"
+                               @bind-Date="_fechaDesde"
+                               DateFormat="dd/MM/yyyy"
+                               Margin="Margin.Dense" />
+
+            </MudItem>
+
+            <MudItem xs="12" md="2">
+
+                <MudDatePicker Label="Hasta"
+                               @bind-Date="_fechaHasta"
+                               DateFormat="dd/MM/yyyy"
+                               Margin="Margin.Dense" />
+
+            </MudItem>
+
+            <MudItem xs="12" md="3">
+
+                <MudSelect T="string"
+                           Label="Estado"
+                           @bind-Value="_estado"
+                           Margin="Margin.Dense">
+
+                    <MudSelectItem T="string" Value="@("TOD")">
+                        Todos
+                    </MudSelectItem>
+
+                    <MudSelectItem T="string" Value="@("R")">
+                        Registradas
+                    </MudSelectItem>
+
+                    <MudSelectItem T="string" Value="@("A")">
+                        Anuladas
+                    </MudSelectItem>
+
+                </MudSelect>
+
+            </MudItem>
+
+            <MudItem xs="12" md="2"
+                     Class="d-flex align-end">
+
+                <MudButton Color="Color.Primary"
+                           Variant="Variant.Filled"
+                           FullWidth="true"
+                           StartIcon="@Icons.Material.Filled.Search"
+                           OnClick="Buscar">
+                    Buscar
+                </MudButton>
+
+            </MudItem>
+
+        </MudGrid>
+
+    </MudPaper>
+
+    <!-- ========================================= -->
+    <!-- LISTADO DE FACTURAS                       -->
+    <!-- ========================================= -->
+
+    <MudPaper Elevation="2" Class="pa-2">
+
+        <MudTable T="FacturaServicioDto"
+                  @ref="_table"
+                  ServerData="LoadServerData"
+                  RowsPerPage="10"
+                  Dense="true"
+                  Hover="true"
+                  Striped="true"
+                  LoadingProgressColor="Color.Primary">
+
+            <HeaderContent>
+
+                <MudTh Style="font-weight:bold;">
+                    ID
+                </MudTh>
+
+                <MudTh Style="font-weight:bold;">
+                    N.º Factura
+                </MudTh>
+
+                <MudTh Style="font-weight:bold;">
+                    Fecha
+                </MudTh>
+
+                <MudTh Style="font-weight:bold;">
+                    Moneda
+                </MudTh>
+
+                <MudTh Style="font-weight:bold;"
+                       Align="Align.Right">
+                    Importe Total
+                </MudTh>
+
+                <MudTh Style="font-weight:bold;"
+                       Align="Align.Center">
+                    Servicios
+                </MudTh>
+
+                <MudTh Style="font-weight:bold;">
+                    Estado
+                </MudTh>
+
+                <MudTh Style="font-weight:bold;"
+                       Align="Align.Right">
+                    Acciones
+                </MudTh>
+
+            </HeaderContent>
+
+            <RowTemplate Context="row">
+
+                <MudTd DataLabel="ID">
+                    @row.Id
+                </MudTd>
+
+                <MudTd DataLabel="N.º Factura">
+                    <MudText Typo="Typo.body2">
+                        <b>@row.NroFactura</b>
+                    </MudText>
+                </MudTd>
+
+                <MudTd DataLabel="Fecha">
+                    @row.FechaFactura.ToString("dd/MM/yyyy")
+                </MudTd>
+
+                <MudTd DataLabel="Moneda">
+
+                    <MudChip T="string"
+                             Color="@(row.Moneda.Trim() == "MN"
+                                                              ? Color.Info
+                                                              : Color.Secondary)"
+                             Variant="Variant.Outlined"
+                             Size="Size.Small">
+
+                        @(row.Moneda.Trim() == "MN"
+                                                ? "Soles"
+                                                : "Dólares")
+
+                    </MudChip>
+
+                </MudTd>
+
+                <MudTd DataLabel="Importe Total"
+                       Align="Align.Right">
+
+                    <MudText Typo="Typo.body2">
+                        <b>
+                            @(row.Moneda.Trim() == "MN" ? "S/" : "US$")
+                            @row.ImporteTotal.ToString("N2")
+                        </b>
+                    </MudText>
+
+                </MudTd>
+
+                <MudTd DataLabel="Servicios"
+                       Align="Align.Center">
+
+                    <MudChip T="string"
+                             Color="Color.Default"
+                             Variant="Variant.Outlined"
+                             Size="Size.Small">
+
+                        @row.Detalles.Count(x => x.Activo)
+
+                    </MudChip>
+
+                </MudTd>
+
+                <MudTd DataLabel="Estado">
+
+                    <MudChip T="string"
+                             Color="@(row.Estado == "R"
+                                                              ? Color.Success
+                                                              : Color.Error)"
+                             Variant="Variant.Filled"
+                             Size="Size.Small"
+                             Icon="@(row.Estado == "R"
+                                                              ? Icons.Material.Filled.CheckCircle
+                                                              : Icons.Material.Filled.Cancel)">
+
+                        @(row.Estado == "R"
+                                                ? "Registrada"
+                                                : "Anulada")
+
+                    </MudChip>
+
+                </MudTd>
+
+                <!-- ACCIONES -->
+
+                <MudTd DataLabel="Acciones"
+                       Align="Align.Right">
+
+                    <MudStack Row="true"
+                              Spacing="1"
+                              Justify="Justify.FlexEnd"
+                              AlignItems="AlignItems.Center">
+
+                        <!-- VER -->
+
+                        <MudTooltip Text="Ver factura">
+
+                            <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           OnClick="@(() => Ver(row.Id))" />
+
+                        </MudTooltip>
+
+                        <!-- EDITAR -->
+                        @if (row.Estado == "R" && PuedeEditar)
+                        {
+                            <MudTooltip Text="Editar factura">
+
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                               Color="Color.Info"
+                                               Size="Size.Small"
+                                               OnClick="@(() => Editar(row.Id))" />
+
+                            </MudTooltip>
+                        }
+
+                        <!-- ANULAR -->
+                        @if (row.Estado == "R" && PuedeAnular)
+                        {
+                            <MudTooltip Text="Anular factura">
+
+                                <MudIconButton Icon="@Icons.Material.Filled.DeleteForever"
+                                               Color="Color.Error"
+                                               Size="Size.Small"
+                                               Disabled="@_procesandoAnulacion"
+                                               OnClick="@(() =>
+                                                                                       ConfirmarAnulacion(row))" />
+
+                        </MudTooltip>
+                                                }
+
+                    </MudStack>
+
+                </MudTd>
+
+            </RowTemplate>
+
+            <NoRecordsContent>
+
+                <MudText Color="Color.Secondary"
+                         Class="pa-4">
+                    No se encontraron facturas de servicios.
+                </MudText>
+
+            </NoRecordsContent>
+
+            <PagerContent>
+
+                <MudTablePager PageSizeOptions="@(new int[] { 10, 20, 50, 100 })"
+                               RowsPerPageString="Registros por página"
+                               InfoFormat="{first_item}-{last_item} de {all_items}"
+                               HorizontalAlignment="HorizontalAlignment.Right" />
+
+            </PagerContent>
+
+        </MudTable>
+
+    </MudPaper>
+
+</MudContainer>
+
+@code {
+
+    // ==========================================
+    // VARIABLES
+    // ==========================================
+
+    private MudTable<FacturaServicioDto>? _table;
+
+    private string? _nroFactura;
+    private DateTime? _fechaDesde;
+    private DateTime? _fechaHasta;
+
+    private string _estado = "TOD";
+
+    private bool _procesandoAnulacion;
+
+    // ==========================================
+    // PERMISOS
+    // ==========================================
+
+    // Permisos provisionales, usando los que ya
+    // existen en HSQV Logística.
+    // Facturación debería contar posteriormente
+    // con permisos independientes.
+
+    private bool PuedeRegistrar =>
+        UserSession.UsuarioActual?.Permisos
+            .PuedeCrearMovimientos == true;
+
+    private bool PuedeEditar =>
+        UserSession.UsuarioActual?.Permisos
+            .PuedeAnularOperaciones == true;
+
+    private bool PuedeAnular =>
+        UserSession.UsuarioActual?.Permisos
+            .PuedeAnularOperaciones == true;
+
+    // ==========================================
+    // CARGAR LISTADO
+    // ==========================================
+
+    private async Task<TableData<FacturaServicioDto>>
+        LoadServerData(
+            TableState state,
+            CancellationToken cancellationToken)
+    {
+        if (!IsAuthorized)
+        {
+            return new TableData<FacturaServicioDto>
+            {
+                Items = new List<FacturaServicioDto>(),
+                TotalItems = 0
+            };
+        }
+
+        try
+        {
+            var filtro = new FacturaServicioFilterDto
+            {
+                NroFactura = _nroFactura,
+
+                FechaDesde = _fechaDesde.HasValue
+                    ? DateOnly.FromDateTime(_fechaDesde.Value)
+                    : null,
+
+                FechaHasta = _fechaHasta.HasValue
+                    ? DateOnly.FromDateTime(_fechaHasta.Value)
+                    : null,
+
+                Estado = _estado,
+
+                Page = state.Page,
+                PageSize = state.PageSize
+            };
+
+            var resultado = await FacturaServicioService
+                .SearchAsync(filtro, cancellationToken);
+
+            return new TableData<FacturaServicioDto>
+            {
+                Items = resultado.Items,
+                TotalItems = resultado.TotalItems
+            };
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            return new TableData<FacturaServicioDto>
+            {
+                Items = new List<FacturaServicioDto>(),
+                TotalItems = 0
+            };
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"Error al consultar facturas: {ex}");
+
+            Snackbar.Add(
+                "No se pudo cargar el listado de facturas.",
+                Severity.Error);
+
+            return new TableData<FacturaServicioDto>
+            {
+                Items = new List<FacturaServicioDto>(),
+                TotalItems = 0
+            };
+        }
+    }
+
+    // ==========================================
+    // BUSCAR
+    // ==========================================
+
+    private async Task Buscar()
+    {
+        if (_fechaDesde.HasValue &&
+            _fechaHasta.HasValue &&
+            _fechaDesde.Value.Date > _fechaHasta.Value.Date)
+        {
+            Snackbar.Add(
+                "La fecha Desde no puede ser mayor que Hasta.",
+                Severity.Warning);
+
+            return;
+        }
+
+        if (_table is null)
+            return;
+
+        if (_table.CurrentPage != 0)
+        {
+            _table.NavigateTo(0);
+        }
+        else
+        {
+            await _table.ReloadServerData();
+        }
+    }
+
+    // ==========================================
+    // NAVEGACIÓN
+    // ==========================================
+
+    private void NuevaFactura()
+    {
+        if (!PuedeRegistrar)
+            return;
+
+        Navigation.NavigateTo("/facturacion/nuevo");
+    }
+
+    private void Ver(int id)
+    {
+        Navigation.NavigateTo($"/facturacion/ver/{id}");
+    }
+
+    private void Editar(int id)
+    {
+        if (!PuedeEditar)
+            return;
+
+        Navigation.NavigateTo($"/facturacion/editar/{id}");
+    }
+
+    // ==========================================
+    // ANULAR FACTURA
+    // ==========================================
+
+    private async Task ConfirmarAnulacion(
+        FacturaServicioDto factura)
+    {
+        if (!PuedeAnular || _procesandoAnulacion)
+            return;
+
+        var confirmacion = await DialogService.ShowMessageBox(
+            "Anular factura",
+            $"¿Deseas anular la factura {factura.NroFactura}?\n\n" +
+            "Los servicios asociados quedarán disponibles " +
+            "para volver a facturarse.",
+            yesText: "Sí, anular",
+            cancelText: "Cancelar");
+
+        if (confirmacion != true)
+            return;
+
+        var usuario =
+            UserSession.UsuarioActual?.Usuario;
+
+        if (string.IsNullOrWhiteSpace(usuario))
+        {
+            Snackbar.Add(
+                "No se identificó al usuario actual.",
+                Severity.Error);
+            return;
+        }
+
+        _procesandoAnulacion = true;
+
+        try
+        {
+            var resultado = await FacturaServicioService
+                .AnularAsync(factura.Id, usuario);
+
+            if (!resultado)
+            {
+                Snackbar.Add(
+                    "La factura ya fue anulada o no existe.",
+                    Severity.Warning);
+                return;
+            }
+
+            Snackbar.Add(
+                $"Factura {factura.NroFactura} anulada correctamente.",
+                Severity.Success);
+
+            if (_table is not null)
+                await _table.ReloadServerData();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"Error al anular factura: {ex}");
+
+            Snackbar.Add(
+                "No se pudo anular la factura.",
+                Severity.Error);
+        }
+        finally
+        {
+            _procesandoAnulacion = false;
+        }
+    }
+}

@@ -1,8 +1,6 @@
 ﻿using HsqvLogistica.Models.DTOs.Reportes;
 using HsqvLogistica.Models.Entities.Store;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
 
 namespace HsqvLogistica.Data;
 
@@ -23,9 +21,9 @@ public partial class StoreDbContext : DbContext
 
     public virtual DbSet<GarantiaDetalle> GarantiaDetalles { get; set; }
 
-    public virtual DbSet<GarantiaFactura> GarantiaFacturas { get; set; }
+    public virtual DbSet<FacturaServicio> FacturaServicios { get; set; }
 
-    public virtual DbSet<GarantiaFacturaDetalle> GarantiaFacturaDetalles { get; set; }
+    public virtual DbSet<FacturaServicioDetalle> FacturaServicioDetalles { get; set; }
 
     public virtual DbSet<Garantium> Garantia { get; set; }
 
@@ -200,52 +198,126 @@ public partial class StoreDbContext : DbContext
                 .HasConstraintName("FK_GarantiaDetalle_Articulo");
         });
 
-        modelBuilder.Entity<GarantiaFactura>(entity =>
+
+        modelBuilder.Entity<FacturaServicio>(entity =>
         {
-            entity.ToTable("GarantiaFactura");
+            entity.ToTable("FacturaServicio");
 
-            entity.HasIndex(e => e.NroFactura, "UX_GarantiaFactura_NroFactura").IsUnique();
+            entity.HasKey(e => e.Id)
+                .HasName("PK_GarantiaFactura");
 
-            entity.Property(e => e.Estado)
-                .HasMaxLength(1)
-                .IsUnicode(false)
-                .HasDefaultValue("R")
-                .IsFixedLength();
-            entity.Property(e => e.FechaCreacion).HasDefaultValueSql("(sysdatetime())");
-            entity.Property(e => e.ImporteTotal).HasColumnType("decimal(18, 2)");
+            // Número de factura
+            entity.HasIndex(e => e.NroFactura,
+                "UX_GarantiaFactura_NroFactura")
+                .IsUnique();
+
+            entity.Property(e => e.NroFactura)
+                .HasMaxLength(40)
+                .IsRequired();
+
+            // Fecha de emisión
+            entity.Property(e => e.FechaFactura)
+                .HasColumnType("date");
+
+            // Moneda: MN / US
             entity.Property(e => e.Moneda)
                 .HasMaxLength(2)
                 .IsUnicode(false)
-                .HasDefaultValue("MN")
-                .IsFixedLength();
-            entity.Property(e => e.NroFactura).HasMaxLength(40);
-            entity.Property(e => e.Observaciones).HasMaxLength(500);
-            entity.Property(e => e.UsuaCreacion).HasMaxLength(100);
-            entity.Property(e => e.UsuaModifica).HasMaxLength(100);
+                .IsFixedLength()
+                .HasDefaultValue("MN");
+
+            // Importe total
+            entity.Property(e => e.ImporteTotal)
+                .HasColumnType("decimal(18, 2)");
+
+            // Estado de facturación
+            entity.Property(e => e.Estado)
+                .HasMaxLength(1)
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasDefaultValue("R");
+
+            // Observaciones
+            entity.Property(e => e.Observaciones)
+                .HasMaxLength(500);
+
+            // Auditoría
+            entity.Property(e => e.UsuaCreacion)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(e => e.FechaCreacion)
+                .HasColumnType("datetime2(7)")
+                .HasDefaultValueSql("(sysdatetime())");
+
+            entity.Property(e => e.UsuaModifica)
+                .HasMaxLength(100);
+
+            entity.Property(e => e.FechaModifica)
+                .HasColumnType("datetime2(7)");
         });
 
-        modelBuilder.Entity<GarantiaFacturaDetalle>(entity =>
+
+
+        modelBuilder.Entity<FacturaServicioDetalle>(entity =>
         {
-            entity.ToTable("GarantiaFacturaDetalle");
+            entity.ToTable("FacturaServicioDetalle");
 
-            entity.HasIndex(e => e.IdFactura, "IX_GarantiaFacturaDetalle_Factura");
+            entity.HasKey(e => e.Id)
+                .HasName("PK_GarantiaFacturaDetalle");
 
-            entity.HasIndex(e => new { e.IdGarantia, e.ClaveFacturacionActiva }, "UX_GarantiaFacturaDetalle_Activo").IsUnique();
+            // ========================================
+            // IDENTIFICACIÓN DE LA OPERACIÓN
+            // ========================================
 
-            entity.Property(e => e.Activo).HasDefaultValue(true);
-            entity.Property(e => e.ClaveFacturacionActiva).HasComputedColumnSql("(case when [Activo]=(1) then (0) else [Id] end)", true);
-            entity.Property(e => e.ImporteServicio).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.CodOperacion)
+                .HasMaxLength(10)
+                .IsRequired();
 
-            entity.HasOne(d => d.IdFacturaNavigation).WithMany(p => p.GarantiaFacturaDetalles)
+            entity.Property(e => e.IdOperacion)
+                .IsRequired();
+
+            // ========================================
+            // IMPORTE DEL SERVICIO
+            // ========================================
+
+            entity.Property(e => e.ImporteServicio)
+                .HasColumnType("decimal(18, 2)");
+
+            entity.Property(e => e.Activo)
+                .HasDefaultValue(true);
+
+            // ========================================
+            // ÍNDICE POR FACTURA
+            // ========================================
+
+            entity.HasIndex(e => e.IdFactura,
+                "IX_GarantiaFacturaDetalle_Factura");
+
+            // ========================================
+            // EVITAR DOBLE FACTURACIÓN
+            // ========================================
+
+            entity.HasIndex(e => new
+            {
+                e.CodOperacion,
+                e.IdOperacion
+            }, "UX_FacturaServicioDetalle_OperacionActiva")
+                .IsUnique()
+                .HasFilter("([Activo]=(1))");
+
+            // ========================================
+            // RELACIÓN CABECERA - DETALLE
+            // ========================================
+
+            entity.HasOne(d => d.IdFacturaNavigation)
+                .WithMany(p => p.FacturaServicioDetalles)
                 .HasForeignKey(d => d.IdFactura)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_GarantiaFacturaDetalle_Factura");
-
-            entity.HasOne(d => d.IdGarantiaNavigation).WithMany(p => p.GarantiaFacturaDetalles)
-                .HasForeignKey(d => d.IdGarantia)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_GarantiaFacturaDetalle_Garantia");
+                .HasConstraintName(
+                    "FK_GarantiaFacturaDetalle_Factura");
         });
+
 
         modelBuilder.Entity<Garantium>(entity =>
         {
@@ -328,6 +400,25 @@ public partial class StoreDbContext : DbContext
                 .HasMaxLength(10)
                 .IsUnicode(false);
 
+
+            // COSTO DEL SERVICIO LOGISTICO
+            entity.Property(e => e.CostoServicio)
+                .HasColumnType("decimal(18, 2)");
+
+            // MONEDA DEL SERVICIO
+            entity.Property(e => e.Moneda)
+                .HasMaxLength(2)
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasDefaultValue("MN");
+
+            // ESTADO DE FACTURACION
+            entity.Property(e => e.EstadoFacturacion)
+                .HasMaxLength(1)
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasDefaultValue("P");
+
             entity.HasOne(d => d.IdMotivoNavigation).WithMany(p => p.Movimientos)
                 .HasForeignKey(d => d.IdMotivo)
                 .HasConstraintName("FK_Movimiento_Motivo");
@@ -342,6 +433,8 @@ public partial class StoreDbContext : DbContext
             entity.Property(e => e.Cantidad).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.PrecioMn).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.PrecioUs).HasColumnType("decimal(10, 2)");
+
+            entity.Property(e => e.Observacion).HasMaxLength(250).IsUnicode(false);
 
             entity.HasOne(d => d.IdArticuloNavigation).WithMany(p => p.MovimientoDetalles)
                 .HasForeignKey(d => d.IdArticulo)
@@ -383,6 +476,8 @@ public partial class StoreDbContext : DbContext
             entity.ToTable("PedidoDetalle");
 
             entity.Property(e => e.Cantidad).HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.CantidadDevuelta).HasColumnType("decimal(10, 2)").HasDefaultValue(0m);
+
             entity.Property(e => e.PrecioMn).HasColumnType("decimal(10, 2)");
             entity.Property(e => e.PrecioUs).HasColumnType("decimal(10, 2)");
 
