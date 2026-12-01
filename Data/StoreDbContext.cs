@@ -237,6 +237,12 @@ public partial class StoreDbContext : DbContext
                 .IsFixedLength()
                 .HasDefaultValue("R");
 
+            entity.Property(e => e.EstadoPago)
+                .HasMaxLength(1)
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasDefaultValue("P");
+
             // Observaciones
             entity.Property(e => e.Observaciones)
                 .HasMaxLength(500);

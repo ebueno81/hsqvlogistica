@@ -21,4 +21,15 @@ public interface IReporteService
 
     Task<byte[]> ExportarPedidosExcelAsync(
         ReportePedidoFilterDto filtro);
+
+    Task<byte[]> ExportarFacturasExcelAsync(
+        ReporteFacturaServicioFilterDto filtro);
+
+    Task<byte[]> ExportarFacturasDetalladoExcelAsync(
+        ReporteFacturaServicioFilterDto filtro);
+
+    Task<byte[]> ExportarSalidasServiciosExcelAsync(
+        ReporteKardexFilterDto filtro);
+
+
 }

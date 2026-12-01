@@ -3,6 +3,7 @@
 
 @using HsqvLogistica.Models.DTOs.Facturacion
 @using HsqvLogistica.Services.Interfaces
+@using HsqvLogistica.States
 @using MudBlazor
 
 @inject IFacturaServicioService FacturaServicioService
@@ -10,6 +11,7 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject FiltroStateService FiltroService
 
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6">
 
@@ -51,7 +53,7 @@
 
                 <MudTextField T="string"
                               Label="Número de Factura"
-                              @bind-Value="_nroFactura"
+                              @bind-Value="_filtro.NroFactura"
                               Variant="Variant.Text"
                               Margin="Margin.Dense"
                               Adornment="Adornment.Start"
@@ -63,7 +65,7 @@
             <MudItem xs="12" md="2">
 
                 <MudDatePicker Label="Desde"
-                               @bind-Date="_fechaDesde"
+                               @bind-Date="_filtro.FechaDesde"
                                DateFormat="dd/MM/yyyy"
                                Margin="Margin.Dense" />
 
@@ -72,21 +74,23 @@
             <MudItem xs="12" md="2">
 
                 <MudDatePicker Label="Hasta"
-                               @bind-Date="_fechaHasta"
+                               @bind-Date="_filtro.FechaHasta"
                                DateFormat="dd/MM/yyyy"
                                Margin="Margin.Dense" />
 
             </MudItem>
 
+
             <MudItem xs="12" md="3">
 
                 <MudSelect T="string"
                            Label="Estado"
-                           @bind-Value="_estado"
+                           Value="_filtro.Estado"
+                           ValueChanged="CambiarEstadoAsync"
                            Margin="Margin.Dense">
 
                     <MudSelectItem T="string" Value="@("TOD")">
-                        Todos
+                        Todas
                     </MudSelectItem>
 
                     <MudSelectItem T="string" Value="@("R")">
@@ -97,9 +101,18 @@
                         Anuladas
                     </MudSelectItem>
 
+                    <MudSelectItem T="string" Value="@("C")">
+                        Pagadas (Canceladas)
+                    </MudSelectItem>
+
+                    <MudSelectItem T="string" Value="@("P")">
+                        Pendientes
+                    </MudSelectItem>
+
                 </MudSelect>
 
             </MudItem>
+
 
             <MudItem xs="12" md="2"
                      Class="d-flex align-end">
@@ -124,9 +137,12 @@
 
     <MudPaper Elevation="2" Class="pa-2">
 
+
         <MudTable T="FacturaServicioDto"
                   @ref="_table"
                   ServerData="LoadServerData"
+                  CurrentPage="@_filtro.Pagina"
+                  CurrentPageChanged="OnPaginaChanged"
                   RowsPerPage="10"
                   Dense="true"
                   Hover="true"
@@ -165,6 +181,8 @@
                     Estado
                 </MudTh>
 
+                <MudTh Style="text-align:center">Pago</MudTh>
+
                 <MudTh Style="font-weight:bold;"
                        Align="Align.Right">
                     Acciones
@@ -180,7 +198,7 @@
 
                 <MudTd DataLabel="N.º Factura">
                     <MudText Typo="Typo.body2">
-                        <b>@row.NroFactura</b>
+                        @row.NroFactura
                     </MudText>
                 </MudTd>
 
@@ -209,10 +227,8 @@
                        Align="Align.Right">
 
                     <MudText Typo="Typo.body2">
-                        <b>
                             @(row.Moneda.Trim() == "MN" ? "S/" : "US$")
                             @row.ImporteTotal.ToString("N2")
-                        </b>
                     </MudText>
 
                 </MudTd>
@@ -248,6 +264,38 @@
                                                 : "Anulada")
 
                     </MudChip>
+
+                </MudTd>
+
+
+                <MudTd DataLabel="Pago" Style="text-align:center">
+
+                    @if (row.Estado == "A")
+                    {
+                        <MudText Color="Color.Secondary">
+                            —
+                        </MudText>
+                    }
+                    else if (row.EstadoPago?.Trim() == "C")
+                    {
+                        <MudChip T="string"
+                                 Color="Color.Success"
+                                 Size="Size.Small"
+                                 Variant="Variant.Filled"
+                                 Icon="@Icons.Material.Filled.CheckCircle">
+                            Pagada
+                        </MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string"
+                                 Color="Color.Warning"
+                                 Size="Size.Small"
+                                 Variant="Variant.Filled"
+                                 Icon="@Icons.Material.Filled.Schedule">
+                            Pendiente
+                        </MudChip>
+                    }
 
                 </MudTd>
 
@@ -298,6 +346,21 @@
                                                                                        ConfirmarAnulacion(row))" />
 
                         </MudTooltip>
+                                              }
+
+                        @if (row.Estado == "R")
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Payments"
+                                           Color="@(row.EstadoPago?.Trim() == "C"
+                                                       ? Color.Success
+                                                       : Color.Warning)"
+                                                                       Size="Size.Small"
+                                                                       Disabled="@_actualizandoPago"
+                                                                       OnClick="@(() => CambiarEstadoPagoAsync(
+                                                                                                  row.Id,
+                                                                                                  row.NroFactura,
+                                                                                                  row.EstadoPago))"
+                                       Title="Cambiar estado de pago" />
                                                 }
 
                     </MudStack>
@@ -338,14 +401,18 @@
 
     private MudTable<FacturaServicioDto>? _table;
 
-    private string? _nroFactura;
-    private DateTime? _fechaDesde;
-    private DateTime? _fechaHasta;
+    private bool _actualizandoPago = false;
 
-    private string _estado = "TOD";
+    // // Filtro del estado de facturación
+    // private string _estado = "TOD";
+    // private string? _nroFactura;
+    // private DateTime? _fechaDesde;
+    // private DateTime? _fechaHasta;
+
+    private FacturaServicioFiltroState _filtro = new();
 
     private bool _procesandoAnulacion;
-
+    
     // ==========================================
     // PERMISOS
     // ==========================================
@@ -367,6 +434,22 @@
         UserSession.UsuarioActual?.Permisos
             .PuedeAnularOperaciones == true;
 
+
+    // ==========================================
+    // INICIALIZACIÓN - RECUPERAR FILTROS
+    // ==========================================
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Recuperar los filtros utilizados anteriormente
+        _filtro = FiltroService.Obtener<FacturaServicioFiltroState>();
+
+        await base.OnInitializedAsync();
+
+        if (!IsAuthorized)
+            return;
+    }
+
     // ==========================================
     // CARGAR LISTADO
     // ==========================================
@@ -387,23 +470,28 @@
 
         try
         {
+            _filtro.Pagina = Math.Max(0, state.Page);
+
             var filtro = new FacturaServicioFilterDto
             {
-                NroFactura = _nroFactura,
+                NroFactura = _filtro.NroFactura,
 
-                FechaDesde = _fechaDesde.HasValue
-                    ? DateOnly.FromDateTime(_fechaDesde.Value)
+                FechaDesde = _filtro.FechaDesde.HasValue
+                    ? DateOnly.FromDateTime(
+                        _filtro.FechaDesde.Value)
                     : null,
 
-                FechaHasta = _fechaHasta.HasValue
-                    ? DateOnly.FromDateTime(_fechaHasta.Value)
+                FechaHasta = _filtro.FechaHasta.HasValue
+                    ? DateOnly.FromDateTime(
+                        _filtro.FechaHasta.Value)
                     : null,
 
-                Estado = _estado,
+                Estado = _filtro.Estado,
 
                 Page = state.Page,
                 PageSize = state.PageSize
             };
+
 
             var resultado = await FacturaServicioService
                 .SearchAsync(filtro, cancellationToken);
@@ -444,11 +532,17 @@
     // BUSCAR
     // ==========================================
 
+
     private async Task Buscar()
     {
-        if (_fechaDesde.HasValue &&
-            _fechaHasta.HasValue &&
-            _fechaDesde.Value.Date > _fechaHasta.Value.Date)
+        // ==========================================
+        // 1. VALIDAR FECHAS
+        // ==========================================
+
+        if (_filtro.FechaDesde.HasValue &&
+            _filtro.FechaHasta.HasValue &&
+            _filtro.FechaDesde.Value.Date >
+            _filtro.FechaHasta.Value.Date)
         {
             Snackbar.Add(
                 "La fecha Desde no puede ser mayor que Hasta.",
@@ -457,8 +551,18 @@
             return;
         }
 
+        // ==========================================
+        // 2. VERIFICAR TABLA
+        // ==========================================
+
         if (_table is null)
             return;
+
+        // ==========================================
+        // 3. REINICIAR PAGINACIÓN
+        // ==========================================
+
+        _filtro.Pagina = 0;
 
         if (_table.CurrentPage != 0)
         {
@@ -469,6 +573,7 @@
             await _table.ReloadServerData();
         }
     }
+
 
     // ==========================================
     // NAVEGACIÓN
@@ -493,6 +598,83 @@
             return;
 
         Navigation.NavigateTo($"/facturacion/editar/{id}");
+    }
+
+
+    private async Task CambiarEstadoPagoAsync(
+        int idFactura,
+        string nroFactura,
+        string? estadoActual)
+    {
+        if (_actualizandoPago)
+            return;
+
+        // Si está pagada, cambiar a pendiente.
+        // Si está pendiente, cambiar a pagada.
+        string nuevoEstado =
+            estadoActual?.Trim() == "C" ? "P" : "C";
+
+        string estadoDescripcion =
+            nuevoEstado == "C" ? "PAGADA" : "PENDIENTE";
+
+        string mensaje =
+            $"¿Deseas marcar la factura {nroFactura} " +
+            $"como {estadoDescripcion}?";
+
+        bool? confirmar = await DialogService.ShowMessageBox(
+            "Confirmar estado de pago",
+            mensaje,
+            yesText: "Confirmar",
+            cancelText: "Cancelar");
+
+        if (confirmar != true)
+            return;
+
+        _actualizandoPago = true;
+
+        try
+        {
+            bool actualizado =
+                await FacturaServicioService.ActualizarEstadoPagoAsync(
+                    idFactura,
+                    nuevoEstado);
+
+            if (!actualizado)
+            {
+                Snackbar.Add(
+                    "No se actualizó la factura. " +
+                    "Verifica su estado actual.",
+                    Severity.Warning);
+
+                return;
+            }
+
+            Snackbar.Add(
+                $"Factura {nroFactura} actualizada a " +
+                $"{estadoDescripcion}.",
+                Severity.Success);
+
+            // Actualizar aquí la consulta del listado.
+            // Recargar el listado manteniendo
+            // los filtros y la página actual.
+            if (_table is not null)
+            {
+                await _table.ReloadServerData();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"Error actualizando pago de factura {idFactura}: {ex}");
+
+            Snackbar.Add(
+                "No se pudo actualizar el estado de pago.",
+                Severity.Error);
+        }
+        finally
+        {
+            _actualizandoPago = false;
+        }
     }
 
     // ==========================================
@@ -563,4 +745,19 @@
             _procesandoAnulacion = false;
         }
     }
+
+
+    private async Task CambiarEstadoAsync(string estado)
+    {
+        _filtro.Estado = estado;
+
+        await Buscar();
+    }
+
+
+    private void OnPaginaChanged(int pagina)
+    {
+        _filtro.Pagina = Math.Max(0, pagina);
+    }
+
 }

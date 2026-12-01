@@ -100,4 +100,42 @@ public class FacturaServicioService : IFacturaServicioService
     {
         return _repository.BuscarOperacionesAsync(filtro);
     }
+
+
+    public async Task<bool> ActualizarEstadoPagoAsync(
+        int idFactura,
+        string estadoPago)
+    {
+        // ==========================================
+        // 1. VALIDAR FACTURA
+        // ==========================================
+
+        if (idFactura <= 0)
+        {
+            throw new ArgumentException(
+                "Debe seleccionar una factura válida.");
+        }
+
+        // ==========================================
+        // 2. VALIDAR ESTADO DE PAGO
+        // ==========================================
+
+        estadoPago = estadoPago?.Trim().ToUpperInvariant()
+            ?? string.Empty;
+
+        if (estadoPago != "P" && estadoPago != "C")
+        {
+            throw new ArgumentException(
+                "El estado de pago no es válido.");
+        }
+
+        // ==========================================
+        // 3. ACTUALIZAR EN REPOSITORIO
+        // ==========================================
+
+        return await _repository.ActualizarEstadoPagoAsync(
+            idFactura,
+            estadoPago);
+    }
+
 }

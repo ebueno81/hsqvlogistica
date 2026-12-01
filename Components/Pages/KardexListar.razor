@@ -100,6 +100,8 @@
             <MudTh Style="font-weight:bold;">Cliente</MudTh>
             <MudTh Style="font-weight:bold;">Fecha</MudTh>
             <MudTh Style="font-weight:bold;">Guía</MudTh>
+            <MudTh Style="font-weight:bold;">Costo</MudTh>
+            <MudTh Style="font-weight:bold;">N.º Factura</MudTh>
             <MudTh Style="font-weight:bold;">Motivo</MudTh>
             <MudTh Style="font-weight:bold;">Estado</MudTh>
             <MudTh Style="font-weight:bold;">Acciones</MudTh>
@@ -125,6 +127,37 @@
             <MudTd>@row.Fecha.ToString("dd/MM/yyyy")</MudTd>
 
             <MudTd>@($"{row.SerieGuia}-{row.NroGuia}")</MudTd>
+
+
+            <MudTd DataLabel="Costo" Style="text-align:right">
+                @if (row.CostoServicio.HasValue)
+                {
+                    <MudText Typo="Typo.body2">
+                        @(row.Moneda?.Trim() == "US" ? "US$" : "S/")
+                        @row.CostoServicio.Value.ToString("N2")
+                    </MudText>
+                }
+                else
+                {
+                    <MudText Color="Color.Secondary">—</MudText>
+                }
+            </MudTd>
+
+            <MudTd DataLabel="N.º Factura">
+                @if (!string.IsNullOrWhiteSpace(row.NroFactura))
+                {
+                    <MudText Typo="Typo.body2">
+                        @row.NroFactura
+                    </MudText>
+                }
+                else
+                {
+                    <MudText Color="Color.Secondary">
+                        Pendiente
+                    </MudText>
+                }
+            </MudTd>
+
 
             <MudTd>@row.Motivo</MudTd>
 

@@ -1,5 +1,4 @@
-﻿
-using HsqvLogistica.Models.DTOs.Facturacion;
+﻿using HsqvLogistica.Models.DTOs.Facturacion;
 
 namespace HsqvLogistica.Repositories.Interfaces;
 
@@ -31,4 +30,10 @@ public interface IFacturaServicioRepository
     Task<List<OperacionFacturableDto>>
     BuscarOperacionesAsync(
         BuscarOperacionFacturableDto filtro);
+
+
+    Task<bool> ActualizarEstadoPagoAsync(
+        int idFactura,
+        string estadoPago);
+
 }

@@ -23,8 +23,14 @@ public class GarantiaService : IGarantiaService
         _notificationService = notificationService;
     }
 
-    public async Task<GarantiaPagedResultDto> SearchAsync(GarantiaFilterDto filter)
+
+    public async Task<GarantiaPagedResultDto> SearchAsync(
+        GarantiaFilterDto filter)
     {
+        // ==========================================
+        // 1. CONSULTAR GARANTÍAS
+        // ==========================================
+
         var (items, total) = await _repository.SearchAsync(
             filter.Cliente,
             filter.Estado,
@@ -33,12 +39,70 @@ public class GarantiaService : IGarantiaService
             filter.Page,
             filter.PageSize);
 
+        // ==========================================
+        // 2. OBTENER IDS DE GARANTÍAS
+        // ==========================================
+
+        var idsGarantias = items
+            .Select(x => x.Id)
+            .ToList();
+
+        // ==========================================
+        // 3. CONSULTAR FACTURAS ASOCIADAS
+        // ==========================================
+
+        var facturas = await _repository
+            .ObtenerFacturasPorGarantiasAsync(idsGarantias);
+
+        // ==========================================
+        // 4. CONVERTIR ENTIDADES A DTO
+        // ==========================================
+
+        var garantiasDto = items
+            .Select(garantia =>
+            {
+                // Conservar el mapper que ya utilizamos
+                var dto = _mapper.MapToDto(garantia);
+
+                // ==================================
+                // COSTO INDIVIDUAL DE LA GARANTÍA
+                // ==================================
+
+                dto.CostoServicio = garantia.CostoServicio;
+                dto.Moneda = garantia.Moneda?.Trim() ?? "MN";
+
+                // ==================================
+                // FACTURA ASOCIADA
+                // ==================================
+
+                if (facturas.TryGetValue(
+                    garantia.Id,
+                    out var factura))
+                {
+                    dto.IdFactura = factura.IdFactura;
+                    dto.NroFactura = factura.NroFactura;
+                }
+                else
+                {
+                    dto.IdFactura = null;
+                    dto.NroFactura = null;
+                }
+
+                return dto;
+            })
+            .ToList();
+
+        // ==========================================
+        // 5. RETORNAR RESULTADO PAGINADO
+        // ==========================================
+
         return new GarantiaPagedResultDto
         {
-            Items = items.Select(_mapper.MapToDto).ToList(),
+            Items = garantiasDto,
             TotalItems = total
         };
     }
+
 
     public async Task<GarantiaDto?> GetByIdAsync(int id)
     {

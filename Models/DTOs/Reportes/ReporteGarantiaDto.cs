@@ -30,5 +30,11 @@ public class ReporteGarantiaDto
 
     public decimal Cantidad { get; set; }
 
+    public decimal? CostoServicio { get; set; }
+
+    public string? Moneda { get; set; }
+
+    public string? NroFactura { get; set; }
+
     public string DetalleArticulo { get; set; } = string.Empty;
 }

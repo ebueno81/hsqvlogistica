@@ -19,4 +19,7 @@ public interface IGarantiaRepository
     Task AddAsync(Garantium entity);
     Task SaveChangesAsync();
     Task UpdateAsync(Garantium entity);
+
+    Task<Dictionary<int, (int IdFactura, string NroFactura)>>
+    ObtenerFacturasPorGarantiasAsync(List<int> idsGarantias);
 }

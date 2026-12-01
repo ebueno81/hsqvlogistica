@@ -21,6 +21,10 @@
         public string Usuario { get; set; }
         public int? Estado { get; set; }
 
+        public int? IdFactura { get; set; }
+        
+        public string? NroFactura { get; set; }
+
         public decimal? CostoServicio { get; set; }
 
         public string Moneda { get; set; } = "MN";

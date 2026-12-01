@@ -45,10 +45,11 @@ public class DocumentoAdjuntoUploadService
         // ==========================================
 
         if (proceso != "GARANTIA" &&
-            proceso != "MOVIMIENTO")
+            proceso != "MOVIMIENTO" &&
+            proceso != "FACTURA_SERVICIO")
         {
             throw new ArgumentException(
-                "Proceso no permitido para documentos adjuntos.");
+                $"Proceso no permitido para documentos adjuntos: {proceso}");
         }
 
         if (idRegistro <= 0)
@@ -119,14 +120,25 @@ public class DocumentoAdjuntoUploadService
         // 4. VALIDAR EXISTENCIA DEL REGISTRO
         // ==========================================
 
+
+        // ==========================================
+        // 4. VALIDAR EXISTENCIA DEL REGISTRO
+        // ==========================================
+
         bool existe = proceso switch
         {
+            // ======================================
+            // GARANTÍAS
+            // ======================================
             "GARANTIA" => await db.Set<Garantium>()
                 .AsNoTracking()
                 .AnyAsync(
                     x => x.Id == idRegistro,
                     ct),
 
+            // ======================================
+            // MOVIMIENTOS KARDEX
+            // ======================================
             "MOVIMIENTO" => await db.Set<Movimiento>()
                 .AsNoTracking()
                 .AnyAsync(
@@ -134,8 +146,27 @@ public class DocumentoAdjuntoUploadService
                          x.Activo == true,
                     ct),
 
+            // ======================================
+            // FACTURACIÓN DE SERVICIOS
+            // ======================================
+            "FACTURA_SERVICIO" => await db.Set<FacturaServicio>()
+                .AsNoTracking()
+                .AnyAsync(
+                    x => x.Id == idRegistro &&
+                         x.Estado == "R",
+                    ct),
+
             _ => false
         };
+
+        if (!existe)
+        {
+            throw new InvalidOperationException(
+                $"El registro del proceso {proceso} " +
+                $"con ID {idRegistro} no existe " +
+                "o no permite adjuntar documentos.");
+        }
+
 
         if (!existe)
         {

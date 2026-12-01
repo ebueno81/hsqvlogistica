@@ -25,6 +25,8 @@ public class FacturaServicioDto
 
     public DateTime? FechaModifica { get; set; }
 
+    public string EstadoPago { get; set; } = "P";
+
     public List<FacturaServicioDetalleDto> Detalles
     { get; set; } = new();
 }

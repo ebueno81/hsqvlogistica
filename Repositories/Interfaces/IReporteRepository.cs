@@ -21,4 +21,20 @@ public interface IReporteRepository
 
     Task<List<ReportePedidoDetalleDto>> ObtenerReportePedidosAsync(
         ReportePedidoFilterDto filtro);
+
+    Task<List<ReporteFacturaServicioDto>>
+        ObtenerReporteFacturasAsync(
+            ReporteFacturaServicioFilterDto filtro);
+
+    Task<List<ReporteFacturaServicioDto>>
+        ObtenerReporteFacturasDetalladoAsync(
+            ReporteFacturaServicioFilterDto filtro);
+
+    Task<List<ReporteSalidaServicioDto>>
+        ObtenerReporteSalidasServiciosAsync(
+            ReporteKardexFilterDto filtro);
+
+
+
+
 }

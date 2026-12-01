@@ -110,9 +110,10 @@
             <MudTh Style="font-weight:bold;">Id</MudTh>
             <MudTh Style="font-weight:bold;">Cliente</MudTh>
             <MudTh Style="font-weight:bold;">Guia</MudTh>
+            <MudTh Style="text-align:right">Costo</MudTh>
+            <MudTh Style="text-align:right">Factura</MudTh>
             <MudTh Style="font-weight:bold;">Transporte</MudTh>
             <MudTh Style="font-weight:bold;">Despacho</MudTh>
-            <MudTh Style="font-weight:bold;">Entrega</MudTh>
             <MudTh Style="font-weight:bold;">Estado</MudTh>
             <MudTh Style="font-weight:bold;">Vigencia</MudTh>
             <MudTh Align="Align.Right" Style="font-weight:bold;">Acciones</MudTh>
@@ -123,10 +124,48 @@
             <MudTd>@row.Id</MudTd>
             <MudTd>@row.Cliente</MudTd>
             <MudTd>@row.NroSerie - @row.NroGuia</MudTd>
+
+            <!-- COSTO INDIVIDUAL DE LA GARANTÍA -->
+            <MudTd DataLabel="Costo Servicio"
+                   Style="text-align:right">
+
+                @if (row.CostoServicio.HasValue)
+                {
+                    <MudText Typo="Typo.body2">
+                        @(row.Moneda?.Trim() == "US" ? "US$" : "S/")
+                        @row.CostoServicio.Value.ToString("N2")
+                    </MudText>
+                }
+                else
+                {
+                    <MudText Color="Color.Secondary">
+                        —
+                    </MudText>
+                }
+
+            </MudTd>
+
+            <!-- FACTURA ASOCIADA -->
+            <MudTd DataLabel="N.º Factura">
+
+                @if (!string.IsNullOrWhiteSpace(row.NroFactura))
+                {
+                    <MudText Typo="Typo.body2">
+                        @row.NroFactura
+                    </MudText>
+                }
+                else
+                {
+                    <MudText Color="Color.Secondary">
+                        Pendiente
+                    </MudText>
+                }
+
+            </MudTd>
+
             <MudTd>@row.EmpresaServicio</MudTd>
             <MudTd>@row.FechaDespacho?.ToString("dd/MM/yyyy")</MudTd>
-            <MudTd>@row.FechaEntrega?.ToString("dd/MM/yyyy")</MudTd>
-
+            
             <!-- ESTADO -->
             <MudTd>
                 <MudChip T="string"

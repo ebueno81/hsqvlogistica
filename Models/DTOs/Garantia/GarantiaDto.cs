@@ -1,5 +1,4 @@
-﻿using HsqvLogistica.Models.DTOs.Garantia;
-
+﻿
 namespace HsqvLogistica.Models.DTOs.Garantias;
 
 public class GarantiaDto
@@ -32,5 +31,11 @@ public class GarantiaDto
     public decimal? CostoServicio { get; set; }
 
     public string Moneda { get; set; } = "MN";
+
+
+    public int? IdFactura { get; set; }
+
+    public string? NroFactura { get; set; }
+
 
 }

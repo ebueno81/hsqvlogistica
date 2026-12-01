@@ -119,12 +119,44 @@ public class FacturaServicioRepository : IFacturaServicioRepository
                 x.FechaFactura <= filter.FechaHasta.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(filter.Estado) &&
-            filter.Estado != "TOD")
+
+        if (!string.IsNullOrWhiteSpace(filter.Estado))
         {
-            query = query.Where(x =>
-                x.Estado == filter.Estado);
+            switch (filter.Estado.Trim().ToUpperInvariant())
+            {
+                case "R":
+                    // Facturas registradas
+                    query = query.Where(x =>
+                        x.Estado == "R");
+                    break;
+
+                case "A":
+                    // Facturas anuladas
+                    query = query.Where(x =>
+                        x.Estado == "A");
+                    break;
+
+                case "C":
+                    // Facturas registradas y pagadas
+                    query = query.Where(x =>
+                        x.Estado == "R" &&
+                        x.EstadoPago == "C");
+                    break;
+
+                case "P":
+                    // Facturas registradas y pendientes
+                    // Nunca incluir facturas anuladas
+                    query = query.Where(x =>
+                        x.Estado == "R" &&
+                        x.EstadoPago == "P");
+                    break;
+
+                case "TOD":
+                    // Todas las facturas
+                    break;
+            }
         }
+
 
         var total = await query.CountAsync(cancellationToken);
 
@@ -508,12 +540,13 @@ public class FacturaServicioRepository : IFacturaServicioRepository
             Moneda = factura.Moneda,
             ImporteTotal = factura.ImporteTotal,
             Estado = factura.Estado,
+            EstadoPago = factura.EstadoPago?.Trim() ?? "P",
             Observaciones = factura.Observaciones,
             UsuaCreacion = factura.UsuaCreacion,
             FechaCreacion = factura.FechaCreacion,
             UsuaModifica = factura.UsuaModifica,
             FechaModifica = factura.FechaModifica,
-
+            
             Detalles = factura.FacturaServicioDetalles
                 .OrderBy(x => x.Id)
                 .Select(d => new FacturaServicioDetalleDto
@@ -799,5 +832,58 @@ public class FacturaServicioRepository : IFacturaServicioRepository
                 Moneda = m.Moneda!.Trim()
             }).ToList();
     }
+
+
+    public async Task<bool> ActualizarEstadoPagoAsync(
+        int idFactura,
+        string estadoPago)
+    {
+        // ==========================================
+        // 1. VALIDACIONES
+        // ==========================================
+
+        if (idFactura <= 0)
+        {
+            throw new ArgumentException(
+                "El identificador de la factura no es válido.");
+        }
+
+        estadoPago = estadoPago?.Trim().ToUpperInvariant()
+            ?? string.Empty;
+
+        if (estadoPago != "P" && estadoPago != "C")
+        {
+            throw new ArgumentException(
+                "El estado de pago debe ser P o C.");
+        }
+
+        // ==========================================
+        // 2. CONEXIÓN A SQL SERVER
+        // ==========================================
+
+        await using var context =
+            await _contextFactory.CreateDbContextAsync();
+
+        // ==========================================
+        // 3. ACTUALIZAR ESTADO DE PAGO
+        // ==========================================
+
+        int registrosActualizados = await context
+            .FacturaServicios
+            .Where(f =>
+                f.Id == idFactura &&
+                f.Estado == "R")
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(
+                    f => f.EstadoPago,
+                    estadoPago));
+
+        // ==========================================
+        // 4. RETORNAR RESULTADO
+        // ==========================================
+
+        return registrosActualizados > 0;
+    }
+
 
 }

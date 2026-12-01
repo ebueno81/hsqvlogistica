@@ -4,16 +4,13 @@
 @using HsqvLogistica.Models.DTOs.Facturacion
 @using HsqvLogistica.Services.Interfaces
 @using MudBlazor
+@using HsqvLogistica.Components.Pages
 
 @inject IFacturaServicioService FacturaServicioService
 @inject IUserSessionService UserSession
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
-
-<MudAlert Severity="Severity.Info" Class="ma-3">
-    FacturaServicioFormulario está cargando.
-</MudAlert>
 
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-5">
 
@@ -60,6 +57,8 @@
                                   Margin="Margin.Dense"
                                   Required="true"
                                   MaxLength="40"
+                                  Immediate="true"
+                                  Style="text-transform: uppercase;"
                                   Disabled="@SoloLectura" />
                 </MudItem>
 
@@ -247,6 +246,7 @@
 
                 </MudAlert>
 
+
                 @if (!_fechaCreacionRegistro.HasValue)
                 {
                     <MudAlert Severity="Severity.Warning">
@@ -257,12 +257,13 @@
                 }
                 else
                 {
-                    <DocumentosAdjuntos Proceso="FACTURA_SERVICIO"
-                                        IdRegistro="@_idFacturaGuardada"
-                                        FechaCreacionRegistro="@_fechaCreacionRegistro"
-                                        UsuarioActual="@UsuarioActual"
-                                        SoloLectura="@DocumentoSoloLectura"
-                                        MaxArchivosPermitidos="1" />
+                    <HsqvLogistica.Components.Pages.DocumentosAdjuntos @key="_idFacturaGuardada.Value"
+                                                                       Proceso="FACTURA_SERVICIO"
+                                                                       IdRegistro="@_idFacturaGuardada"
+                                                                       FechaCreacionRegistro="@_fechaCreacionRegistro"
+                                                                       UsuarioActual="@UsuarioActual"
+                                                                       SoloLectura="@DocumentoSoloLectura"
+                                                                       MaxArchivosPermitidos="1" />
                 }
 
             </MudPaper>
@@ -556,6 +557,11 @@
 
         _modelo.FechaFactura =
             DateOnly.FromDateTime(_fechaFactura.Value);
+
+
+        _modelo.NroFactura = _modelo.NroFactura?
+            .Trim()
+            .ToUpperInvariant();
 
         _guardando = true;
 

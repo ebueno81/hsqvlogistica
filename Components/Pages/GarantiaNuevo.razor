@@ -44,15 +44,20 @@
         <MudGrid Spacing="3">
 
             <MudItem xs="12" md="6">
+
                 <MudTextField T="string"
                               Label="Número de Orden"
-                              @bind-Value="_nroOrden"
+                              Value="@_nroOrden"
+                              ValueChanged="@((string? valor) => _nroOrden = TextHelper.Upper(valor))"
                               Required="true"
                               RequiredError="Debe ingresar el número de orden"
                               MaxLength="60"
+                              Immediate="true"
+                              Style="text-transform: uppercase;"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
-                              Disabled="_saving" />
+                              Disabled="@_saving" />
+
             </MudItem>
 
             <MudItem xs="12" md="6">
@@ -127,8 +132,10 @@
                 <MudTextField T="string"
                               Label="Número de Serie"
                               @bind-Value="_nroSerie"
-                              MaxLength="10"
-                              Counter="10"
+                              MaxLength="5"
+                              Counter="5"
+                              Immediate="true"
+                              Style="text-transform: uppercase;"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Disabled="_saving" />
@@ -221,8 +228,10 @@
     // DESPACHO
     // =====================================
 
-    private DateTime? _fechaDespacho;
-    private DateTime? _fechaEntrega;
+
+    private DateTime? _fechaDespacho = DateTime.Today;
+    private DateTime? _fechaEntrega = DateTime.Today;
+
 
     private string? _nroSerie;
     private string? _nroGuia;
@@ -244,8 +253,8 @@
         // Se inicia sin datos de despacho.
         // DORO los completara cuando corresponda.
 
-        _fechaDespacho = null;
-        _fechaEntrega = null;
+        _fechaDespacho = DateTime.Today;
+        _fechaEntrega = DateTime.Today;
 
         _nroSerie = null;
         _nroGuia = null;
@@ -343,8 +352,7 @@
             // CONSTRUIR DTO
             var dto = new GarantiaCreateDto
             {
-                NroOrden = TextHelper.Upper(
-                    _nroOrden.Trim()),
+                NroOrden = _nroOrden = TextHelper.Upper(_nroOrden),
 
                 IdCliente = _idCliente.Value,
                 Cliente = _clienteSeleccionado.Nombre,
@@ -377,7 +385,7 @@
 
                 UsuaCreacion = usuario,
 
-                
+
             };
 
             // REGISTRAR SOLO CABECERA

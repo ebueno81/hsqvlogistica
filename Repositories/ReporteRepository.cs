@@ -67,20 +67,21 @@ public class ReporteRepository : IReporteRepository
         }
     }
 
-
     public async Task<List<ReporteGarantiaDto>> ObtenerReporteGarantiasAsync(
         ReporteGarantiaFilterDto filtro)
     {
         // ====================================
-        // CONSULTAR CABECERA DE GARANTIAS
+        // 1. CONSULTAR CABECERA DE GARANTÍAS
         // ====================================
+
         var query = _context.Garantia
             .AsNoTracking()
             .AsQueryable();
 
         // ====================================
-        // FILTRO POR FECHA DE DESPACHO
+        // 2. FILTRO POR FECHA DE DESPACHO
         // ====================================
+
         if (filtro.FechaDesde != null)
         {
             var fechaDesde =
@@ -100,8 +101,9 @@ public class ReporteRepository : IReporteRepository
         }
 
         // ====================================
-        // FILTRO POR ESTADO
+        // 3. FILTRO POR ESTADO
         // ====================================
+
         if (filtro.Estado.HasValue)
         {
             query = query.Where(x =>
@@ -109,15 +111,14 @@ public class ReporteRepository : IReporteRepository
         }
 
         // ====================================
-        // RESULTADO
+        // 4. RESULTADO CON FACTURACIÓN
         // ====================================
+
         return await query
             .OrderByDescending(x => x.Id)
             .Select(x => new ReporteGarantiaDto
             {
                 Numero = x.Id,
-
-              //  NumeroOrden = x.NroOrden,
 
                 FechaDespacho = x.FechaDespacho,
 
@@ -131,19 +132,36 @@ public class ReporteRepository : IReporteRepository
 
                 NumeroGuia = x.NroGuia,
 
-               // CostoServicio = x.CostoServicio,
-
-               // Moneda = x.Moneda ?? "MN",
-
                 Observacion = x.Detalles,
 
                 Estado = x.Estado
                     ? "Cerrada"
-                    : "Pendiente"
+                    : "Pendiente",
+
+                // ====================================
+                // COSTO INDIVIDUAL DE LA GARANTÍA
+                // ====================================
+
+                CostoServicio = x.CostoServicio,
+
+                Moneda = x.Moneda,
+
+                // ====================================
+                // FACTURA ASOCIADA A LA GARANTÍA
+                // ====================================
+
+                NroFactura = _context.FacturaServicioDetalles
+                    .Where(d =>
+                        d.CodOperacion == "GAR" &&
+                        d.IdOperacion == x.Id &&
+                        d.Activo &&
+                        d.IdFacturaNavigation.Estado == "R")
+                    .OrderByDescending(d => d.IdFactura)
+                    .Select(d => d.IdFacturaNavigation.NroFactura)
+                    .FirstOrDefault()
             })
             .ToListAsync();
     }
-
 
     public async Task<List<ReporteSalidaDto>> ObtenerReporteSalidasAsync(
         ReporteKardexFilterDto filtro)
@@ -343,6 +361,324 @@ public class ReporteRepository : IReporteRepository
             .ToListAsync();
 
         return datos;
+    }
+
+
+
+    public async Task<List<ReporteFacturaServicioDto>>
+        ObtenerReporteFacturasAsync(
+            ReporteFacturaServicioFilterDto filtro)
+    {
+        if (filtro.FechaDesde > filtro.FechaHasta)
+        {
+            throw new ArgumentException(
+                "La fecha inicial no puede superar la fecha final.");
+        }
+
+        // Utilizar el DbContext que ya tiene ReporteRepository.
+        var query = _context.FacturaServicios
+            .AsNoTracking()
+            .AsQueryable();
+
+        // ==========================================
+        // FILTRO POR FECHA DE FACTURA
+        // ==========================================
+
+        query = query.Where(f =>
+            f.FechaFactura >= filtro.FechaDesde &&
+            f.FechaFactura <= filtro.FechaHasta);
+
+        // ==========================================
+        // FILTRO POR NÚMERO DE FACTURA
+        // ==========================================
+
+        if (!string.IsNullOrWhiteSpace(filtro.NroFactura))
+        {
+            var numero = filtro.NroFactura.Trim();
+
+            query = query.Where(f =>
+                f.NroFactura.Contains(numero));
+        }
+
+        // ==========================================
+        // FILTRO POR ESTADO
+        // ==========================================
+
+        switch (filtro.Estado?.Trim().ToUpperInvariant())
+        {
+            case "R":
+                query = query.Where(f =>
+                    f.Estado == "R");
+                break;
+
+            case "A":
+                query = query.Where(f =>
+                    f.Estado == "A");
+                break;
+
+            case "C":
+                query = query.Where(f =>
+                    f.Estado == "R" &&
+                    f.EstadoPago == "C");
+                break;
+
+            case "P":
+                query = query.Where(f =>
+                    f.Estado == "R" &&
+                    f.EstadoPago == "P");
+                break;
+
+            case "TOD":
+                break;
+        }
+
+        // ==========================================
+        // CONSULTAR CABECERAS Y DETALLES
+        // ==========================================
+
+        var facturas = await query
+            .OrderByDescending(f => f.FechaFactura)
+            .ThenByDescending(f => f.Id)
+            .Include(f => f.FacturaServicioDetalles)
+            .ToListAsync();
+
+        // ==========================================
+        // CONVERTIR A DTO DEL REPORTE
+        // ==========================================
+
+        return facturas.Select(f => new ReporteFacturaServicioDto
+        {
+            Id = f.Id,
+            NroFactura = f.NroFactura,
+            FechaFactura = f.FechaFactura,
+            Moneda = f.Moneda,
+            ImporteTotal = f.ImporteTotal,
+            Estado = f.Estado,
+            EstadoPago = f.EstadoPago,
+            Observaciones = f.Observaciones,
+
+            Detalles = f.FacturaServicioDetalles
+                .Where(d => d.Activo)
+                .OrderBy(d => d.Id)
+                .Select(d => new ReporteFacturaServicioDetalleDto
+                {
+                    Id = d.Id,
+                    CodOperacion = d.CodOperacion,
+                    IdOperacion = d.IdOperacion,
+                    ImporteServicio = d.ImporteServicio,
+                    Activo = d.Activo
+                })
+                .ToList()
+        }).ToList();
+    }
+
+
+    public async Task<List<ReporteFacturaServicioDto>>
+        ObtenerReporteFacturasDetalladoAsync(
+            ReporteFacturaServicioFilterDto filtro)
+    {
+        // ==========================================
+        // 1. OBTENER FACTURAS Y SERVICIOS
+        // ==========================================
+
+        var facturas = await ObtenerReporteFacturasAsync(filtro);
+
+        if (facturas.Count == 0)
+            return facturas;
+
+        var detalles = facturas
+            .SelectMany(f => f.Detalles)
+            .ToList();
+
+        // ==========================================
+        // 2. IDENTIFICAR GARANTÍAS Y KARDEX
+        // ==========================================
+
+        var idsGarantias = detalles
+            .Where(x => x.CodOperacion == "GAR")
+            .Select(x => x.IdOperacion)
+            .Distinct()
+            .ToList();
+
+        var idsMovimientos = detalles
+            .Where(x => x.CodOperacion == "KAR")
+            .Select(x => x.IdOperacion)
+            .Distinct()
+            .ToList();
+
+        // ==========================================
+        // 3. CONSULTAR GARANTÍAS
+        // ==========================================
+
+        var garantias = await _context.Garantia
+            .AsNoTracking()
+            .Where(g => idsGarantias.Contains(g.Id))
+            .Select(g => new
+            {
+                g.Id,
+                g.Cliente,
+                g.NroOrden,
+                g.NroSerie,
+                g.NroGuia,
+                g.Detalles
+            })
+            .ToDictionaryAsync(g => g.Id);
+
+        // ==========================================
+        // 4. CONSULTAR MOVIMIENTOS
+        // ==========================================
+
+        var movimientos = await _context.Movimientos
+            .AsNoTracking()
+            .Where(m => idsMovimientos.Contains(m.Id))
+            .Select(m => new
+            {
+                m.Id,
+                m.Cliente,
+                m.SerieGuia,
+                m.NroGuia
+            })
+            .ToDictionaryAsync(m => m.Id);
+
+        // ==========================================
+        // 5. COMPLETAR DATOS DE CADA SERVICIO
+        // ==========================================
+
+        foreach (var factura in facturas)
+        {
+            foreach (var detalle in factura.Detalles)
+            {
+                if (detalle.CodOperacion == "GAR")
+                {
+                    if (garantias.TryGetValue(
+                        detalle.IdOperacion,
+                        out var garantia))
+                    {
+                        detalle.Cliente = garantia.Cliente;
+
+                        detalle.Referencia =
+                            !string.IsNullOrWhiteSpace(garantia.NroOrden)
+                                ? $"Orden: {garantia.NroOrden}"
+                                : $"Guía: {garantia.NroSerie}-{garantia.NroGuia}";
+
+                        detalle.DescripcionServicio =
+                            !string.IsNullOrWhiteSpace(garantia.Detalles)
+                                ? garantia.Detalles
+                                : $"Servicio de garantía #{garantia.Id}";
+                    }
+                    else
+                    {
+                        detalle.DescripcionServicio =
+                            $"Garantía #{detalle.IdOperacion}";
+                    }
+                }
+                else if (detalle.CodOperacion == "KAR")
+                {
+                    if (movimientos.TryGetValue(
+                        detalle.IdOperacion,
+                        out var movimiento))
+                    {
+                        detalle.Cliente = movimiento.Cliente;
+
+                        detalle.Referencia =
+                            $"Guía: {movimiento.SerieGuia}-{movimiento.NroGuia}";
+
+                        detalle.DescripcionServicio =
+                            $"Servicio de Kardex #{movimiento.Id}";
+                    }
+                    else
+                    {
+                        detalle.DescripcionServicio =
+                            $"Kardex #{detalle.IdOperacion}";
+                    }
+                }
+            }
+        }
+
+        return facturas;
+    }
+
+
+
+    public async Task<List<ReporteSalidaServicioDto>>
+        ObtenerReporteSalidasServiciosAsync(
+            ReporteKardexFilterDto filtro)
+    {
+        // ==========================================
+        // 1. VALIDAR FECHAS
+        // ==========================================
+
+        if (filtro.FechaDesde.Date > filtro.FechaHasta.Date)
+        {
+            throw new ArgumentException(
+                "La fecha inicial no puede superar la fecha final.");
+        }
+
+        // ==========================================
+        // 2. CONSULTAR MOVIMIENTOS DE SALIDA
+        // ==========================================
+
+
+        var query = _context.Movimientos
+            .AsNoTracking()
+            .Where(m =>
+                m.Activo == true &&
+                m.IdMotivoNavigation != null &&
+                m.IdMotivoNavigation.TipoMov == "SAL");
+
+        // ==========================================
+        // 3. FILTRAR POR FECHA
+        // ==========================================
+
+        var fechaDesde = DateOnly.FromDateTime(
+            filtro.FechaDesde);
+
+        var fechaHasta = DateOnly.FromDateTime(
+            filtro.FechaHasta);
+
+        query = query.Where(m =>
+            m.Fecha >= fechaDesde &&
+            m.Fecha <= fechaHasta);
+
+        // ==========================================
+        // 4. CONSULTAR CABECERAS Y FACTURACIÓN
+        // ==========================================
+
+        return await query
+            .OrderByDescending(m => m.Fecha)
+            .ThenByDescending(m => m.Id)
+            .Select(m => new ReporteSalidaServicioDto
+            {
+                IdMovimiento = m.Id,
+
+                Fecha = m.Fecha,
+
+                Cliente = m.Cliente,
+
+                SerieGuia = m.SerieGuia,
+
+                NroGuia = m.NroGuia,
+
+                Motivo = m.IdMotivoNavigation!.Descripcion,
+
+                // Costo propio del movimiento
+                CostoServicio = m.CostoServicio,
+
+                Moneda = m.Moneda,
+
+                // Factura registrada asociada al Kardex
+                NroFactura = _context.FacturaServicioDetalles
+                    .Where(d =>
+                        d.CodOperacion == "KAR" &&
+                        d.IdOperacion == m.Id &&
+                        d.Activo &&
+                        d.IdFacturaNavigation.Estado == "R")
+                    .OrderByDescending(d => d.IdFactura)
+                    .Select(d =>
+                        d.IdFacturaNavigation.NroFactura)
+                    .FirstOrDefault()
+            })
+            .ToListAsync();
     }
 
 }

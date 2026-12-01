@@ -31,7 +31,8 @@ public class DocumentoAdjuntoService
 
         if (proceso != "GARANTIA" &&
             proceso != "PEDIDO" &&
-            proceso != "MOVIMIENTO")
+            proceso != "MOVIMIENTO" &&
+            proceso != "FACTURA_SERVICIO")
         {
             throw new ArgumentException(
                 "El proceso no está permitido.");

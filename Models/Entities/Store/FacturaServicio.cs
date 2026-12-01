@@ -20,6 +20,8 @@ namespace HsqvLogistica.Models.Entities.Store
         // Estado actual de la factura
         public string Estado { get; set; } = "R";
 
+        public string EstadoPago { get; set; } = "P";
+
         public string? Observaciones { get; set; }
 
         // Auditoría

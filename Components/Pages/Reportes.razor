@@ -49,6 +49,24 @@
                 <MudCardContent>
                     <MudStack Spacing="1">
 
+
+                        <!-- TIPO DE REPORTE KARDEX -->
+                        <MudSelect T="string"
+                                   Label="Tipo de reporte"
+                                   @bind-Value="_tipoReporteKardex"
+                                   Margin="Margin.Dense"
+                                   Dense="true">
+
+                            <MudSelectItem T="string" Value="@("ARTICULOS")">
+                                Movimientos de artículos (actual)
+                            </MudSelectItem>
+
+                            <MudSelectItem T="string" Value="@("SALIDAS_COSTO")">
+                                Salidas valorizadas (cabecera)
+                            </MudSelectItem>
+
+                        </MudSelect>
+
                         <MudDatePicker Label="Fecha Desde"
                                        @bind-Date="_fechaDesdeKardex"
                                        Margin="Margin.Dense"
@@ -114,6 +132,142 @@
                 </MudCardActions>
 
             </MudCard>
+        </MudItem>
+
+        <!-- ==========================================
+             REPORTE DE FACTURACIÓN DE SERVICIOS
+             ========================================== -->
+        <MudItem xs="12" md="4">
+
+            <MudCard Class="report-card">
+
+                <MudCardHeader Style="background-color:#f3f6fd;">
+
+                    <CardHeaderAvatar>
+                        <MudAvatar Color="Color.Primary"
+                                   Size="Size.Small">
+                            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" />
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.subtitle1"
+                                 Class="fw-bold">
+                            Facturación de Servicios
+                        </MudText>
+                    </CardHeaderContent>
+
+                </MudCardHeader>
+
+                <MudCardContent>
+
+                    <MudStack Spacing="1">
+
+                        <!-- TIPO DE REPORTE -->
+                        <MudSelect T="string"
+                                   Label="Tipo de reporte"
+                                   @bind-Value="_tipoReporteFactura"
+                                   Margin="Margin.Dense"
+                                   Dense="true">
+
+                            <MudSelectItem T="string" Value="@("GENERAL")">
+                                General de facturas
+                            </MudSelectItem>
+
+                            <MudSelectItem T="string" Value="@("DETALLADO")">
+                                Detallado por servicios
+                            </MudSelectItem>
+
+                        </MudSelect>
+
+                        <!-- FECHA DESDE -->
+                        <MudDatePicker Label="Fecha Desde"
+                                       @bind-Date="_fechaDesdeFactura"
+                                       DateFormat="dd/MM/yyyy"
+                                       Margin="Margin.Dense"
+                                       Dense="true" />
+
+                        <!-- FECHA HASTA -->
+                        <MudDatePicker Label="Fecha Hasta"
+                                       @bind-Date="_fechaHastaFactura"
+                                       DateFormat="dd/MM/yyyy"
+                                       Margin="Margin.Dense"
+                                       Dense="true" />
+
+                        <!-- ESTADO -->
+                        <MudSelect T="string"
+                                   Label="Estado"
+                                   @bind-Value="_estadoFacturaReporte"
+                                   Margin="Margin.Dense"
+                                   Dense="true">
+
+                            <MudSelectItem T="string" Value="@("TOD")">
+                                Todas
+                            </MudSelectItem>
+
+                            <MudSelectItem T="string" Value="@("R")">
+                                Registradas
+                            </MudSelectItem>
+
+                            <MudSelectItem T="string" Value="@("A")">
+                                Anuladas
+                            </MudSelectItem>
+
+                            <MudSelectItem T="string" Value="@("C")">
+                                Pagadas (Canceladas)
+                            </MudSelectItem>
+
+                            <MudSelectItem T="string" Value="@("P")">
+                                Pendientes
+                            </MudSelectItem>
+
+                        </MudSelect>
+
+                        <!-- NÚMERO DE FACTURA -->
+                        <MudTextField T="string"
+                                      Label="Número de Factura"
+                                      Placeholder="Todas las facturas"
+                                      @bind-Value="_nroFacturaReporte"
+                                      Margin="Margin.Dense"
+                                      Dense="true"
+                                      Clearable="true" />
+
+                    </MudStack>
+
+                </MudCardContent>
+
+                <!-- BOTÓN EXPORTAR EXCEL -->
+                <MudCardActions>
+
+                    <MudButton Color="Color.Success"
+                               Variant="Variant.Filled"
+                               StartIcon="@(_exportandoFactura
+                                                                                         ? Icons.Material.Filled.HourglassEmpty
+                                                                                         : Icons.Material.Filled.FileDownload)"
+                               OnClick="ExportarFacturaExcel"
+                               Disabled="@_exportandoFactura"
+                               FullWidth="true">
+
+                        @if (_exportandoFactura)
+                        {
+                            <MudProgressCircular Size="Size.Small"
+                                                 Indeterminate="true"
+                                                 Color="Color.Inherit"
+                                                 Class="me-2" />
+
+                            <MudText>Generando Excel...</MudText>
+                        }
+                        else
+                        {
+                            <MudText>Exportar Excel</MudText>
+                        }
+
+                    </MudButton>
+
+                </MudCardActions>
+
+            </MudCard>
+
         </MudItem>
 
         <!-- =========================
@@ -636,79 +790,145 @@
         Cerrados
     }
 
+    private string _tipoReporteKardex = "ARTICULOS";
+
     private async Task ExportarKardexExcel()
     {
-        // Evitar múltiples ejecuciones
+        // ==========================================
+        // 1. EVITAR MÚLTIPLES EJECUCIONES
+        // ==========================================
+
         if (_exportandoKardex)
             return;
 
+        _exportandoKardex = true;
+
         try
         {
-            _exportandoKardex = true;
+            // ======================================
+            // 2. VALIDAR FECHAS
+            // ======================================
 
-            // Validar fechas
             if (!_fechaDesdeKardex.HasValue ||
                 !_fechaHastaKardex.HasValue)
             {
                 Snackbar.Add(
                     "Debe seleccionar las fechas del reporte.",
                     Severity.Warning);
+
                 return;
             }
 
-            if (_fechaDesdeKardex.Value > _fechaHastaKardex.Value)
+            if (_fechaDesdeKardex.Value.Date >
+                _fechaHastaKardex.Value.Date)
             {
                 Snackbar.Add(
                     "La fecha inicial no puede ser mayor que la fecha final.",
                     Severity.Warning);
+
                 return;
             }
+
+            // ======================================
+            // 3. PREPARAR FILTROS
+            // ======================================
 
             var filtro = new ReporteKardexFilterDto
             {
                 FechaDesde = _fechaDesdeKardex.Value,
                 FechaHasta = _fechaHastaKardex.Value,
+
                 IdAlmacen = _idAlmacen ?? 1,
                 IdLinea = null,
-                IdArticulo = _articuloSeleccionado?.Id
+
+                // El filtro de artículo solo corresponde
+                // al reporte de movimientos por artículo.
+                IdArticulo = _tipoReporteKardex == "ARTICULOS"
+                    ? _articuloSeleccionado?.Id
+                    : null
             };
 
+            // ======================================
+            // 4. SELECCIONAR TIPO DE REPORTE
+            // ======================================
+
             byte[] archivo;
+            string nombreReporte;
 
-            switch (_tipo)
+            if (_tipoReporteKardex == "SALIDAS_COSTO")
             {
-                case TipoMovimiento.Ingreso:
+                // ==================================
+                // SALIDAS VALORIZADAS - CABECERA
+                // ==================================
 
-                    archivo = await ReporteService
-                        .ExportarIngresosExcelAsync(filtro);
-                    break;
+                archivo = await ReporteService
+                    .ExportarSalidasServiciosExcelAsync(filtro);
 
-                case TipoMovimiento.Salida:
+                nombreReporte = "Kardex_SalidasValorizadas";
+            }
+            else
+            {
+                // ==================================
+                // REPORTE ACTUAL POR ARTÍCULOS
+                // ==================================
 
-                    archivo = await ReporteService
-                        .ExportarSalidasExcelAsync(filtro);
-                    break;
+                switch (_tipo)
+                {
+                    case TipoMovimiento.Ingreso:
 
-                default:
+                        archivo = await ReporteService
+                            .ExportarIngresosExcelAsync(filtro);
 
-                    archivo = await ReporteService
-                        .ExportarKardexExcelAsync(filtro);
-                    break;
+                        nombreReporte = "Kardex_Ingresos";
+                        break;
+
+                    case TipoMovimiento.Salida:
+
+                        archivo = await ReporteService
+                            .ExportarSalidasExcelAsync(filtro);
+
+                        nombreReporte = "Kardex_Salidas";
+                        break;
+
+                    default:
+
+                        archivo = await ReporteService
+                            .ExportarKardexExcelAsync(filtro);
+
+                        nombreReporte = "Kardex_General";
+                        break;
+                }
             }
 
-            // Validar si se generó un archivo
+            // ======================================
+            // 5. VERIFICAR ARCHIVO
+            // ======================================
+
             if (archivo == null || archivo.Length == 0)
             {
                 Snackbar.Add(
-                    "No existen registros para exportar.",
+                    "No existen registros para exportar " +
+                    "con los filtros seleccionados.",
                     Severity.Info);
+
                 return;
             }
 
+            // ======================================
+            // 6. DESCARGAR ARCHIVO EXCEL
+            // ======================================
+
+            string nombreArchivo =
+                $"{nombreReporte}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
             await JSRuntime.InvokeVoidAsync(
                 "downloadFile",
-                "ReporteKardex.xlsx",
+                nombreArchivo,
                 Convert.ToBase64String(archivo));
+
+            // ======================================
+            // 7. NOTIFICAR RESULTADO
+            // ======================================
 
             Snackbar.Add(
                 "Reporte exportado correctamente.",
@@ -716,7 +936,8 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"ERROR EXPORTANDO KARDEX: {ex}");
+            Console.Error.WriteLine(
+                $"ERROR EXPORTANDO KARDEX: {ex}");
 
             Snackbar.Add(
                 "Ocurrió un error al exportar el reporte de Kardex.",
@@ -724,11 +945,13 @@
         }
         finally
         {
-            // Siempre habilitar nuevamente el botón
+            // ======================================
+            // 8. HABILITAR BOTÓN
+            // ======================================
+
             _exportandoKardex = false;
         }
     }
-
 
     private async Task ExportarPedidoExcel()
     {
@@ -818,5 +1041,159 @@
             _exportandoPedido = false;
         }
     }
+
+
+    // ==========================================
+    // FILTROS REPORTE DE FACTURACIÓN
+    // ==========================================
+
+    private DateTime? _fechaDesdeFactura =
+        new DateTime(
+            DateTime.Today.Year,
+            DateTime.Today.Month,
+            1);
+
+    private DateTime? _fechaHastaFactura =
+        DateTime.Today;
+
+    private string _estadoFacturaReporte = "TOD";
+
+    private string? _nroFacturaReporte;
+
+    private bool _exportandoFactura = false;
+
+    private string _tipoReporteFactura = "GENERAL";
+
+    // ==========================================
+    // EXPORTAR FACTURACIÓN DE SERVICIOS A EXCEL
+    // ==========================================
+
+    private async Task ExportarFacturaExcel()
+    {
+        // Evitar exportaciones duplicadas
+        if (_exportandoFactura)
+            return;
+
+        _exportandoFactura = true;
+
+        try
+        {
+            // ==================================
+            // 1. VALIDAR FECHAS
+            // ==================================
+
+            if (!_fechaDesdeFactura.HasValue ||
+                !_fechaHastaFactura.HasValue)
+            {
+                Snackbar.Add(
+                    "Debe seleccionar las fechas del reporte.",
+                    Severity.Warning);
+
+                return;
+            }
+
+            if (_fechaDesdeFactura.Value.Date >
+                _fechaHastaFactura.Value.Date)
+            {
+                Snackbar.Add(
+                    "La fecha inicial no puede ser mayor que la fecha final.",
+                    Severity.Warning);
+
+                return;
+            }
+
+            // ==================================
+            // 2. PREPARAR FILTROS
+            // ==================================
+
+            var filtro = new ReporteFacturaServicioFilterDto
+            {
+                FechaDesde = DateOnly.FromDateTime(
+                    _fechaDesdeFactura.Value),
+
+                FechaHasta = DateOnly.FromDateTime(
+                    _fechaHastaFactura.Value),
+
+                Estado = _estadoFacturaReporte,
+
+                NroFactura = string.IsNullOrWhiteSpace(
+                    _nroFacturaReporte)
+                        ? null
+                        : _nroFacturaReporte.Trim()
+            };
+
+            // ==================================
+            // 3. GENERAR ARCHIVO EXCEL
+            // ==================================
+
+
+            byte[] archivo;
+
+            if (_tipoReporteFactura == "DETALLADO")
+            {
+                archivo = await ReporteService
+                    .ExportarFacturasDetalladoExcelAsync(filtro);
+            }
+            else
+            {
+                archivo = await ReporteService
+                    .ExportarFacturasExcelAsync(filtro);
+            }
+
+            // ==================================
+            // 4. VERIFICAR REGISTROS
+            // ==================================
+
+            if (archivo == null || archivo.Length == 0)
+            {
+                Snackbar.Add(
+                    "No existen facturas para exportar " +
+                    "con los filtros seleccionados.",
+                    Severity.Info);
+
+                return;
+            }
+
+            // ==================================
+            // 5. DESCARGAR ARCHIVO
+            // ==================================
+
+
+            string tipoArchivo = _tipoReporteFactura == "DETALLADO"
+                ? "Detallado"
+                : "General";
+
+            string nombreArchivo =
+                $"ReporteFacturacion_{tipoArchivo}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
+            await JSRuntime.InvokeVoidAsync(
+                "downloadFile",
+                nombreArchivo,
+                Convert.ToBase64String(archivo));
+
+
+            Snackbar.Add(
+                $"Reporte de Facturación {tipoArchivo} " +
+                "exportado correctamente.",
+                Severity.Success);
+
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"ERROR EXPORTANDO FACTURACIÓN: {ex}");
+
+            Snackbar.Add(
+                "Ocurrió un error al exportar " +
+                "el reporte de Facturación.",
+                Severity.Error);
+        }
+        finally
+        {
+            // Habilitar nuevamente el botón
+            _exportandoFactura = false;
+        }
+    }
+
 
 }

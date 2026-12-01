@@ -214,103 +214,208 @@ public class ReporteService : IReporteService
         return stream.ToArray();
     }
 
-    public async Task<byte[]> ExportarGarantiasExcelAsync(ReporteGarantiaFilterDto filtro)
+
+    public async Task<byte[]> ExportarGarantiasExcelAsync(
+        ReporteGarantiaFilterDto filtro)
     {
-        var datos = await _repository.ObtenerReporteGarantiasAsync(filtro);
+        // ==========================================
+        // 1. OBTENER DATOS
+        // ==========================================
+
+        var datos = await _repository
+            .ObtenerReporteGarantiasAsync(filtro);
+
+        if (datos.Count == 0)
+            return Array.Empty<byte>();
+
+        var empresa = await ObtenerEmpresaAsync();
 
         using var workbook = new XLWorkbook();
 
-        var worksheet = workbook.Worksheets.Add("Garantías");
+        var ws = workbook.Worksheets.Add("Garantías");
 
-        var empresa = await ObtenerEmpresaAsync();
-        // ===============================
-        // Título
-        // ===============================
-        worksheet.Cell(1, 1).Value = empresa;
-        worksheet.Cell(2, 1).Value = "Reporte de Garantías";
-        worksheet.Cell(3, 1).Value = $"Fecha: {DateTime.Now:dd/MM/yyyy HH:mm}";
+        // ==========================================
+        // 2. TÍTULOS
+        // ==========================================
 
-        worksheet.Range("A1:N1").Merge();
-        worksheet.Range("A2:N2").Merge();
-        worksheet.Range("A3:N3").Merge();
+        ws.Cell("A1").Value = empresa;
 
-        worksheet.Cell(1, 1).Style.Font.Bold = true;
-        worksheet.Cell(1, 1).Style.Font.FontSize = 18;
+        ws.Cell("A2").Value =
+            "REPORTE DE GARANTÍAS - SERVICIOS";
 
-        worksheet.Cell(2, 1).Style.Font.Bold = true;
-        worksheet.Cell(2, 1).Style.Font.FontSize = 14;
+        ws.Cell("A3").Value =
+            $"Generado: {DateTime.Now:dd/MM/yyyy HH:mm}";
 
-        // ===============================
-        // Encabezados
-        // ===============================
-        int fila = 5;
+        ws.Cell("A4").Value =
+            $"Desde: {filtro.FechaDesde:dd/MM/yyyy}  " +
+            $"Hasta: {filtro.FechaHasta:dd/MM/yyyy}";
 
-        worksheet.Cell(fila, 1).Value = "N° Garantía";
-        worksheet.Cell(fila, 2).Value = "Fecha Despacho";
-        worksheet.Cell(fila, 3).Value = "Fecha Entrega";
-        worksheet.Cell(fila, 4).Value = "Cliente";
-        worksheet.Cell(fila, 5).Value = "Empresa";
-        worksheet.Cell(fila, 6).Value = "N° Serie";
-        worksheet.Cell(fila, 7).Value = "N° Guía";
-        worksheet.Cell(fila, 8).Value = "Código";
-        worksheet.Cell(fila, 9).Value = "Artículo";
-        worksheet.Cell(fila, 10).Value = "Línea";
-        worksheet.Cell(fila, 11).Value = "Cantidad";
-        worksheet.Cell(fila, 12).Value = "Detalle";
-        worksheet.Cell(fila, 13).Value = "Observación";
-        worksheet.Cell(fila, 14).Value = "Estado";
+        ws.Range("A1:L1").Merge();
+        ws.Range("A2:L2").Merge();
+        ws.Range("A3:L3").Merge();
+        ws.Range("A4:L4").Merge();
 
-        var encabezado = worksheet.Range(fila, 1, fila, 14);
+        ws.Cell("A1").Style.Font.Bold = true;
+        ws.Cell("A1").Style.Font.FontSize = 18;
+
+        ws.Cell("A2").Style.Font.Bold = true;
+        ws.Cell("A2").Style.Font.FontSize = 14;
+
+        ws.Cell("A3").Style.Font.FontColor =
+            XLColor.DimGray;
+
+        ws.Cell("A4").Style.Font.Italic = true;
+
+        // ==========================================
+        // 3. ENCABEZADOS
+        // ==========================================
+
+        int filaEncabezado = 6;
+
+        string[] columnas =
+        {
+        "N.º Garantía",
+        "Fecha Despacho",
+        "Fecha Entrega",
+        "Cliente",
+        "Empresa Servicio",
+        "Serie Guía",
+        "N.º Guía",
+        "Observaciones",
+        "Estado",
+        "Costo Servicio",
+        "Moneda",
+        "N.º Factura"
+    };
+
+        for (int i = 0; i < columnas.Length; i++)
+        {
+            ws.Cell(filaEncabezado, i + 1).Value =
+                columnas[i];
+        }
+
+        var encabezado = ws.Range(
+            filaEncabezado, 1,
+            filaEncabezado, 12);
 
         encabezado.Style.Font.Bold = true;
-        encabezado.Style.Fill.BackgroundColor = XLColor.SteelBlue;
         encabezado.Style.Font.FontColor = XLColor.White;
-        encabezado.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        encabezado.Style.Fill.BackgroundColor =
+            XLColor.SteelBlue;
 
-        // ===============================
-        // Datos
-        // ===============================
-        fila++;
+        encabezado.Style.Alignment.Horizontal =
+            XLAlignmentHorizontalValues.Center;
+
+        // ==========================================
+        // 4. DATOS DE GARANTÍAS
+        // ==========================================
+
+        int fila = filaEncabezado + 1;
 
         foreach (var item in datos)
         {
-            worksheet.Cell(fila, 1).Value = item.Numero;
-            worksheet.Cell(fila, 2).Value = item.FechaDespacho.ToString();
-            worksheet.Cell(fila, 3).Value = item.FechaEntrega.ToString();
-            worksheet.Cell(fila, 4).Value = item.Cliente;
-            worksheet.Cell(fila, 5).Value = item.EmpresaServicio;
-            worksheet.Cell(fila, 6).Value = item.NumeroSerie;
-            worksheet.Cell(fila, 7).Value = item.NumeroGuia;
-            worksheet.Cell(fila, 8).Value = item.CodigoArticulo;
-            worksheet.Cell(fila, 9).Value = item.Articulo;
-            worksheet.Cell(fila, 10).Value = item.Linea;
-            worksheet.Cell(fila, 11).Value = item.Cantidad;
-            worksheet.Cell(fila, 12).Value = item.DetalleArticulo;
-            worksheet.Cell(fila, 13).Value = item.Observacion;
-            worksheet.Cell(fila, 14).Value = item.Estado;
+            // ID GARANTÍA
+            ws.Cell(fila, 1).Value = item.Numero;
+
+            // FECHA DESPACHO
+            if (item.FechaDespacho.HasValue)
+            {
+                ws.Cell(fila, 2).Value =
+                    item.FechaDespacho.Value
+                        .ToDateTime(TimeOnly.MinValue);
+            }
+
+            // FECHA ENTREGA
+            if (item.FechaEntrega.HasValue)
+            {
+                ws.Cell(fila, 3).Value =
+                    item.FechaEntrega.Value
+                        .ToDateTime(TimeOnly.MinValue);
+            }
+
+            // CLIENTE
+            ws.Cell(fila, 4).Value =
+                item.Cliente ?? "";
+
+            // EMPRESA DE SERVICIO
+            ws.Cell(fila, 5).Value =
+                item.EmpresaServicio ?? "";
+
+            // GUÍA
+            ws.Cell(fila, 6).Value =
+                item.NumeroSerie ?? "";
+
+            ws.Cell(fila, 7).Value =
+                item.NumeroGuia ?? "";
+
+            // OBSERVACIONES
+            ws.Cell(fila, 8).Value =
+                item.Observacion ?? "";
+
+            // ESTADO
+            ws.Cell(fila, 9).Value =
+                item.Estado ?? "";
+
+            // COSTO DEL SERVICIO
+            if (item.CostoServicio.HasValue)
+            {
+                ws.Cell(fila, 10).Value =
+                    item.CostoServicio.Value;
+            }
+
+            // MONEDA
+            ws.Cell(fila, 11).Value =
+                item.Moneda?.Trim() == "US"
+                    ? "US$"
+                    : "S/";
+
+            // NÚMERO DE FACTURA
+            ws.Cell(fila, 12).Value =
+                item.NroFactura ?? "";
 
             fila++;
         }
 
-        // ===============================
-        // Formato
-        // ===============================
-        worksheet.Columns(2, 3).Style.DateFormat.Format = "dd/MM/yyyy";
+        // ==========================================
+        // 5. FORMATO
+        // ==========================================
 
-        worksheet.Column(11).Style.NumberFormat.Format = "#,##0.00";
+        ws.Columns(2, 3)
+            .Style.DateFormat.Format = "dd/MM/yyyy";
 
-        worksheet.Range(5, 1, fila - 1, 14)
-            .Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        ws.Column(10)
+            .Style.NumberFormat.Format = "#,##0.00";
 
-        worksheet.Range(5, 1, fila - 1, 14)
-            .Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        int ultimaFila = fila - 1;
 
-        worksheet.Range(5, 1, fila - 1, 14)
-            .SetAutoFilter();
+        var rango = ws.Range(
+            filaEncabezado, 1,
+            ultimaFila, 12);
 
-        worksheet.SheetView.FreezeRows(5);
+        rango.Style.Border.OutsideBorder =
+            XLBorderStyleValues.Thin;
 
-        worksheet.Columns().AdjustToContents();
+        rango.Style.Border.InsideBorder =
+            XLBorderStyleValues.Thin;
+
+        rango.SetAutoFilter();
+
+        ws.SheetView.FreezeRows(filaEncabezado);
+
+        ws.Columns().AdjustToContents();
+
+        // Evitar columnas demasiado anchas
+        ws.Column(4).Width =
+            Math.Min(ws.Column(4).Width, 45);
+
+        ws.Column(8).Width =
+            Math.Min(ws.Column(8).Width, 55);
+
+        ws.Column(8).Style.Alignment.WrapText = true;
+
+        // ==========================================
+        // 6. GENERAR EXCEL
+        // ==========================================
 
         using var stream = new MemoryStream();
 
@@ -686,6 +791,673 @@ public class ReporteService : IReporteService
         ws.Column(7).Width = Math.Min(ws.Column(7).Width, 55);
 
         // 11. GENERAR EXCEL
+        using var stream = new MemoryStream();
+
+        workbook.SaveAs(stream);
+
+        return stream.ToArray();
+    }
+
+
+    public async Task<byte[]> ExportarFacturasExcelAsync(
+        ReporteFacturaServicioFilterDto filtro)
+    {
+        // ==========================================
+        // 1. OBTENER INFORMACIÓN
+        // ==========================================
+
+        var datos = await _repository
+            .ObtenerReporteFacturasAsync(filtro);
+
+        if (datos.Count == 0)
+            return Array.Empty<byte>();
+
+        var empresa = await ObtenerEmpresaAsync();
+
+        using var workbook = new XLWorkbook();
+
+        // ==========================================
+        // 2. HOJA DE FACTURAS
+        // ==========================================
+
+        var ws = workbook.Worksheets.Add("Facturas");
+
+        ws.Cell("A1").Value = empresa;
+        ws.Cell("A2").Value = "REPORTE DE FACTURACIÓN DE SERVICIOS";
+        ws.Cell("A3").Value =
+            $"Rango: {filtro.FechaDesde:dd/MM/yyyy} al " +
+            $"{filtro.FechaHasta:dd/MM/yyyy}";
+
+        string estadoFiltro = filtro.Estado switch
+        {
+            "R" => "Registradas",
+            "A" => "Anuladas",
+            "C" => "Pagadas",
+            "P" => "Pendientes",
+            _ => "Todas"
+        };
+
+        ws.Cell("A4").Value =
+            $"Estado: {estadoFiltro} | " +
+            $"Factura: {filtro.NroFactura ?? "Todas"}";
+
+        ws.Range("A1:I1").Merge();
+        ws.Range("A2:I2").Merge();
+        ws.Range("A3:I3").Merge();
+        ws.Range("A4:I4").Merge();
+
+        ws.Cell("A1").Style.Font.Bold = true;
+        ws.Cell("A1").Style.Font.FontSize = 18;
+
+        ws.Cell("A2").Style.Font.Bold = true;
+        ws.Cell("A2").Style.Font.FontSize = 14;
+
+        ws.Cell("A3").Style.Font.Italic = true;
+        ws.Cell("A4").Style.Font.FontColor = XLColor.DimGray;
+
+        // ==========================================
+        // 3. ENCABEZADOS DE FACTURAS
+        // ==========================================
+
+        int filaEncabezado = 6;
+
+        string[] columnasFactura =
+        {
+        "ID",
+        "N.º Factura",
+        "Fecha",
+        "Moneda",
+        "Importe Total",
+        "Estado",
+        "Estado Pago",
+        "Servicios",
+        "Observaciones"
+    };
+
+        for (int i = 0; i < columnasFactura.Length; i++)
+        {
+            ws.Cell(filaEncabezado, i + 1).Value =
+                columnasFactura[i];
+        }
+
+        var encabezado = ws.Range(
+            filaEncabezado, 1, filaEncabezado, 9);
+
+        encabezado.Style.Font.Bold = true;
+        encabezado.Style.Font.FontColor = XLColor.White;
+        encabezado.Style.Fill.BackgroundColor =
+            XLColor.SteelBlue;
+
+        // ==========================================
+        // 4. DATOS DE FACTURAS
+        // ==========================================
+
+        int fila = filaEncabezado + 1;
+
+        foreach (var item in datos)
+        {
+            ws.Cell(fila, 1).Value = item.Id;
+            ws.Cell(fila, 2).Value = item.NroFactura;
+
+            ws.Cell(fila, 3).Value =
+                item.FechaFactura.ToDateTime(TimeOnly.MinValue);
+
+            ws.Cell(fila, 4).Value =
+                item.Moneda.Trim() == "MN"
+                    ? "Soles"
+                    : "Dólares";
+
+            ws.Cell(fila, 5).Value = item.ImporteTotal;
+
+            ws.Cell(fila, 6).Value =
+                item.Estado == "R" ? "Registrada" : "Anulada";
+
+            ws.Cell(fila, 7).Value =
+                item.Estado == "A"
+                    ? "No aplica"
+                    : item.EstadoPago?.Trim() == "C"
+                        ? "Pagada"
+                        : "Pendiente";
+
+            ws.Cell(fila, 8).Value = item.Detalles.Count;
+
+            ws.Cell(fila, 9).Value =
+                item.Observaciones ?? "";
+
+            fila++;
+        }
+
+        ws.Column(3).Style.DateFormat.Format =
+            "dd/MM/yyyy";
+
+        ws.Column(5).Style.NumberFormat.Format =
+            "#,##0.00";
+
+        var rangoFacturas = ws.Range(
+            filaEncabezado, 1, fila - 1, 9);
+
+        rangoFacturas.SetAutoFilter();
+
+        rangoFacturas.Style.Border.OutsideBorder =
+            XLBorderStyleValues.Thin;
+
+        rangoFacturas.Style.Border.InsideBorder =
+            XLBorderStyleValues.Thin;
+
+        ws.SheetView.FreezeRows(filaEncabezado);
+
+        ws.Columns().AdjustToContents();
+
+        ws.Column(9).Width =
+            Math.Min(ws.Column(9).Width, 50);
+
+        // ==========================================
+        // 5. HOJA DE DETALLE DE SERVICIOS
+        // ==========================================
+
+        var wsDetalle = workbook.Worksheets
+            .Add("Detalle Servicios");
+
+        wsDetalle.Cell("A1").Value = empresa;
+        wsDetalle.Cell("A2").Value =
+            "DETALLE DE SERVICIOS FACTURADOS";
+
+        wsDetalle.Cell("A3").Value =
+            $"Rango: {filtro.FechaDesde:dd/MM/yyyy} al " +
+            $"{filtro.FechaHasta:dd/MM/yyyy}";
+
+        wsDetalle.Range("A1:J1").Merge();
+        wsDetalle.Range("A2:J2").Merge();
+        wsDetalle.Range("A3:J3").Merge();
+
+        wsDetalle.Cell("A1").Style.Font.Bold = true;
+        wsDetalle.Cell("A1").Style.Font.FontSize = 18;
+
+        wsDetalle.Cell("A2").Style.Font.Bold = true;
+        wsDetalle.Cell("A2").Style.Font.FontSize = 14;
+
+        int filaDetalleEncabezado = 5;
+
+        string[] columnasDetalle =
+        {
+        "ID Factura",
+        "N.º Factura",
+        "Fecha",
+        "Tipo Servicio",
+        "ID Operación",
+        "Moneda",
+        "Importe Servicio",
+        "Estado Factura",
+        "Estado Pago",
+        "ID Detalle"
+    };
+
+        for (int i = 0; i < columnasDetalle.Length; i++)
+        {
+            wsDetalle.Cell(filaDetalleEncabezado, i + 1)
+                .Value = columnasDetalle[i];
+        }
+
+        var encabezadoDetalle = wsDetalle.Range(
+            filaDetalleEncabezado, 1,
+            filaDetalleEncabezado, 10);
+
+        encabezadoDetalle.Style.Font.Bold = true;
+        encabezadoDetalle.Style.Font.FontColor =
+            XLColor.White;
+
+        encabezadoDetalle.Style.Fill.BackgroundColor =
+            XLColor.FromHtml("#548235");
+
+        // ==========================================
+        // 6. DATOS DE SERVICIOS
+        // ==========================================
+
+        int filaDetalle = filaDetalleEncabezado + 1;
+
+        foreach (var factura in datos)
+        {
+            foreach (var detalle in factura.Detalles)
+            {
+                wsDetalle.Cell(filaDetalle, 1).Value =
+                    factura.Id;
+
+                wsDetalle.Cell(filaDetalle, 2).Value =
+                    factura.NroFactura;
+
+                wsDetalle.Cell(filaDetalle, 3).Value =
+                    factura.FechaFactura.ToDateTime(
+                        TimeOnly.MinValue);
+
+                wsDetalle.Cell(filaDetalle, 4).Value =
+                    detalle.CodOperacion switch
+                    {
+                        "GAR" => "Garantía",
+                        "KAR" => "Kardex",
+                        _ => detalle.CodOperacion
+                    };
+
+                wsDetalle.Cell(filaDetalle, 5).Value =
+                    detalle.IdOperacion;
+
+                wsDetalle.Cell(filaDetalle, 6).Value =
+                    factura.Moneda.Trim() == "MN"
+                        ? "Soles"
+                        : "Dólares";
+
+                // IMPORTE INDIVIDUAL DEL SERVICIO
+                wsDetalle.Cell(filaDetalle, 7).Value =
+                    detalle.ImporteServicio;
+
+                wsDetalle.Cell(filaDetalle, 8).Value =
+                    factura.Estado == "R"
+                        ? "Registrada"
+                        : "Anulada";
+
+                wsDetalle.Cell(filaDetalle, 9).Value =
+                    factura.Estado == "A"
+                        ? "No aplica"
+                        : factura.EstadoPago?.Trim() == "C"
+                            ? "Pagada"
+                            : "Pendiente";
+
+                wsDetalle.Cell(filaDetalle, 10).Value =
+                    detalle.Id;
+
+                filaDetalle++;
+            }
+        }
+
+        // ==========================================
+        // 7. FORMATO DETALLES
+        // ==========================================
+
+        wsDetalle.Column(3).Style.DateFormat.Format =
+            "dd/MM/yyyy";
+
+        wsDetalle.Column(7).Style.NumberFormat.Format =
+            "#,##0.00";
+
+        var rangoDetalles = wsDetalle.Range(
+            filaDetalleEncabezado, 1,
+            Math.Max(filaDetalleEncabezado, filaDetalle - 1),
+            10);
+
+        rangoDetalles.SetAutoFilter();
+
+        rangoDetalles.Style.Border.OutsideBorder =
+            XLBorderStyleValues.Thin;
+
+        rangoDetalles.Style.Border.InsideBorder =
+            XLBorderStyleValues.Thin;
+
+        wsDetalle.SheetView.FreezeRows(
+            filaDetalleEncabezado);
+
+        wsDetalle.Columns().AdjustToContents();
+
+        // ==========================================
+        // 8. GENERAR ARCHIVO
+        // ==========================================
+
+        using var stream = new MemoryStream();
+
+        workbook.SaveAs(stream);
+
+        return stream.ToArray();
+    }
+
+
+    public async Task<byte[]> ExportarFacturasDetalladoExcelAsync(
+        ReporteFacturaServicioFilterDto filtro)
+    {
+        // ==========================================
+        // 1. OBTENER DATOS DEL REPOSITORY
+        // ==========================================
+
+        var facturas = await _repository
+            .ObtenerReporteFacturasDetalladoAsync(filtro);
+
+        var servicios = facturas
+            .SelectMany(f => f.Detalles.Select(d => new
+            {
+                Factura = f,
+                Detalle = d
+            }))
+            .ToList();
+
+        if (servicios.Count == 0)
+            return Array.Empty<byte>();
+
+        var empresa = await ObtenerEmpresaAsync();
+
+        // ==========================================
+        // 2. CREAR EXCEL
+        // ==========================================
+
+        using var workbook = new XLWorkbook();
+
+        var ws = workbook.Worksheets.Add("Servicios Facturados");
+
+        ws.Cell("A1").Value = empresa;
+        ws.Cell("A2").Value =
+            "REPORTE DETALLADO DE FACTURACIÓN DE SERVICIOS";
+
+        ws.Cell("A3").Value =
+            $"Rango: {filtro.FechaDesde:dd/MM/yyyy} al " +
+            $"{filtro.FechaHasta:dd/MM/yyyy}";
+
+        ws.Range("A1:K1").Merge();
+        ws.Range("A2:K2").Merge();
+        ws.Range("A3:K3").Merge();
+
+        ws.Cell("A1").Style.Font.Bold = true;
+        ws.Cell("A1").Style.Font.FontSize = 18;
+
+        ws.Cell("A2").Style.Font.Bold = true;
+        ws.Cell("A2").Style.Font.FontSize = 14;
+
+        // ==========================================
+        // 3. ENCABEZADOS
+        // ==========================================
+
+        int filaEncabezado = 5;
+
+        string[] columnas =
+        {
+        "N.º Factura",
+        "Fecha Factura",
+        "Cliente",
+        "Tipo Servicio",
+        "ID Operación",
+        "Referencia",
+        "Descripción del Servicio",
+        "Moneda",
+        "Importe Servicio",
+        "Estado Factura",
+        "Estado Pago"
+    };
+
+        for (int i = 0; i < columnas.Length; i++)
+        {
+            ws.Cell(filaEncabezado, i + 1).Value = columnas[i];
+        }
+
+        var encabezado = ws.Range(
+            filaEncabezado, 1,
+            filaEncabezado, columnas.Length);
+
+        encabezado.Style.Font.Bold = true;
+        encabezado.Style.Font.FontColor = XLColor.White;
+        encabezado.Style.Fill.BackgroundColor =
+            XLColor.FromHtml("#1F4E78");
+
+        encabezado.Style.Alignment.Horizontal =
+            XLAlignmentHorizontalValues.Center;
+
+        // ==========================================
+        // 4. LLENAR DETALLES
+        // ==========================================
+
+        int fila = filaEncabezado + 1;
+
+        foreach (var item in servicios)
+        {
+            var factura = item.Factura;
+            var detalle = item.Detalle;
+
+            ws.Cell(fila, 1).Value = factura.NroFactura;
+
+            ws.Cell(fila, 2).Value =
+                factura.FechaFactura.ToDateTime(TimeOnly.MinValue);
+
+            ws.Cell(fila, 3).Value = detalle.Cliente ?? "";
+
+            ws.Cell(fila, 4).Value =
+                detalle.CodOperacion switch
+                {
+                    "GAR" => "Garantía",
+                    "KAR" => "Kardex",
+                    _ => detalle.CodOperacion
+                };
+
+            ws.Cell(fila, 5).Value = detalle.IdOperacion;
+            ws.Cell(fila, 6).Value = detalle.Referencia ?? "";
+            ws.Cell(fila, 7).Value =
+                detalle.DescripcionServicio ?? "";
+
+            ws.Cell(fila, 8).Value =
+                factura.Moneda?.Trim() == "US" ? "US$" : "S/";
+
+            ws.Cell(fila, 9).Value = detalle.ImporteServicio;
+
+            ws.Cell(fila, 10).Value =
+                factura.Estado == "R" ? "Registrada" : "Anulada";
+
+            ws.Cell(fila, 11).Value =
+                factura.Estado == "A"
+                    ? "No aplica"
+                    : factura.EstadoPago?.Trim() == "C"
+                        ? "Pagada"
+                        : "Pendiente";
+
+            fila++;
+        }
+
+        // ==========================================
+        // 5. FORMATOS
+        // ==========================================
+
+        ws.Column(2).Style.DateFormat.Format = "dd/MM/yyyy";
+        ws.Column(9).Style.NumberFormat.Format = "#,##0.00";
+
+        var rango = ws.Range(
+            filaEncabezado, 1,
+            fila - 1, columnas.Length);
+
+        rango.SetAutoFilter();
+
+        rango.Style.Border.OutsideBorder =
+            XLBorderStyleValues.Thin;
+
+        rango.Style.Border.InsideBorder =
+            XLBorderStyleValues.Thin;
+
+        ws.SheetView.FreezeRows(filaEncabezado);
+
+        ws.Columns().AdjustToContents();
+
+        ws.Column(3).Width = Math.Min(ws.Column(3).Width, 40);
+        ws.Column(6).Width = Math.Min(ws.Column(6).Width, 40);
+        ws.Column(7).Width = Math.Min(ws.Column(7).Width, 60);
+
+        ws.Column(7).Style.Alignment.WrapText = true;
+
+        // ==========================================
+        // 6. GENERAR ARCHIVO
+        // ==========================================
+
+        using var stream = new MemoryStream();
+
+        workbook.SaveAs(stream);
+
+        return stream.ToArray();
+    }
+
+
+    public async Task<byte[]> ExportarSalidasServiciosExcelAsync(
+        ReporteKardexFilterDto filtro)
+    {
+        // ==========================================
+        // 1. CONSULTAR INFORMACIÓN
+        // ==========================================
+
+        var datos = await _repository
+            .ObtenerReporteSalidasServiciosAsync(filtro);
+
+        if (datos.Count == 0)
+            return Array.Empty<byte>();
+
+        var empresa = await ObtenerEmpresaAsync();
+
+        using var workbook = new XLWorkbook();
+
+        var ws = workbook.Worksheets
+            .Add("Salidas Valorizadas");
+
+        // ==========================================
+        // 2. TÍTULOS
+        // ==========================================
+
+        ws.Cell("A1").Value = empresa;
+
+        ws.Cell("A2").Value =
+            "REPORTE DE SALIDAS - COSTO DE SERVICIOS";
+
+        ws.Cell("A3").Value =
+            $"Desde: {filtro.FechaDesde:dd/MM/yyyy} " +
+            $"al {filtro.FechaHasta:dd/MM/yyyy}";
+
+        ws.Cell("A4").Value =
+            $"Generado: {DateTime.Now:dd/MM/yyyy HH:mm}";
+
+        ws.Range("A1:I1").Merge();
+        ws.Range("A2:I2").Merge();
+        ws.Range("A3:I3").Merge();
+        ws.Range("A4:I4").Merge();
+
+        ws.Cell("A1").Style.Font.Bold = true;
+        ws.Cell("A1").Style.Font.FontSize = 18;
+
+        ws.Cell("A2").Style.Font.Bold = true;
+        ws.Cell("A2").Style.Font.FontSize = 14;
+
+        ws.Cell("A3").Style.Font.Italic = true;
+        ws.Cell("A4").Style.Font.FontColor =
+            XLColor.DimGray;
+
+        // ==========================================
+        // 3. ENCABEZADOS
+        // ==========================================
+
+        int filaEncabezado = 6;
+
+        string[] columnas =
+        {
+        "ID Movimiento",
+        "Fecha",
+        "Cliente",
+        "Serie Guía",
+        "N.º Guía",
+        "Motivo",
+        "Costo Servicio",
+        "Moneda",
+        "N.º Factura"
+    };
+
+        for (int i = 0; i < columnas.Length; i++)
+        {
+            ws.Cell(filaEncabezado, i + 1).Value =
+                columnas[i];
+        }
+
+        var encabezado = ws.Range(
+            filaEncabezado, 1,
+            filaEncabezado, columnas.Length);
+
+        encabezado.Style.Font.Bold = true;
+        encabezado.Style.Font.FontColor = XLColor.White;
+        encabezado.Style.Fill.BackgroundColor =
+            XLColor.FromHtml("#1F4E78");
+
+        encabezado.Style.Alignment.Horizontal =
+            XLAlignmentHorizontalValues.Center;
+
+        // ==========================================
+        // 4. LLENAR DATOS
+        // ==========================================
+
+        int fila = filaEncabezado + 1;
+
+        foreach (var item in datos)
+        {
+            ws.Cell(fila, 1).Value =
+                item.IdMovimiento;
+
+            if (item.Fecha.HasValue)
+            {
+                ws.Cell(fila, 2).Value =
+                    item.Fecha.Value.ToDateTime(
+                        TimeOnly.MinValue);
+            }
+
+            ws.Cell(fila, 3).Value =
+                item.Cliente ?? "";
+
+            ws.Cell(fila, 4).Value =
+                item.SerieGuia ?? "";
+
+            ws.Cell(fila, 5).Value =
+                item.NroGuia ?? "";
+
+            ws.Cell(fila, 6).Value =
+                item.Motivo ?? "";
+
+            if (item.CostoServicio.HasValue)
+            {
+                ws.Cell(fila, 7).Value =
+                    item.CostoServicio.Value;
+            }
+
+            ws.Cell(fila, 8).Value =
+                item.Moneda?.Trim() == "US"
+                    ? "US$"
+                    : "S/";
+
+            ws.Cell(fila, 9).Value =
+                string.IsNullOrWhiteSpace(item.NroFactura)
+                    ? "Sin factura"
+                    : item.NroFactura;
+
+            fila++;
+        }
+
+        // ==========================================
+        // 5. FORMATOS
+        // ==========================================
+
+        ws.Column(2).Style.DateFormat.Format =
+            "dd/MM/yyyy";
+
+        ws.Column(7).Style.NumberFormat.Format =
+            "#,##0.00";
+
+        var rango = ws.Range(
+            filaEncabezado, 1,
+            fila - 1, columnas.Length);
+
+        rango.SetAutoFilter();
+
+        rango.Style.Border.OutsideBorder =
+            XLBorderStyleValues.Thin;
+
+        rango.Style.Border.InsideBorder =
+            XLBorderStyleValues.Thin;
+
+        ws.SheetView.FreezeRows(filaEncabezado);
+
+        ws.Columns().AdjustToContents();
+
+        ws.Column(3).Width =
+            Math.Min(ws.Column(3).Width, 45);
+
+        ws.Column(6).Width =
+            Math.Min(ws.Column(6).Width, 40);
+
+        // ==========================================
+        // 6. GENERAR ARCHIVO
+        // ==========================================
+
         using var stream = new MemoryStream();
 
         workbook.SaveAs(stream);

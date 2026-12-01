@@ -8,7 +8,10 @@ public class GarantiaCreateDto
     public int? IdEmpServ { get; set; }
 
     public DateOnly? FechaDespacho { get; set; }
+    = DateOnly.FromDateTime(DateTime.Today);
+
     public DateOnly? FechaEntrega { get; set; }
+        = DateOnly.FromDateTime(DateTime.Today);
 
     public string? NroSerie { get; set; }
     public string? NroGuia { get; set; }

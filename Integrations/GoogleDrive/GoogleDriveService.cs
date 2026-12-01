@@ -181,7 +181,8 @@ public class GoogleDriveService : IGoogleDriveService
 
         if (proceso != "GARANTIA" &&
             proceso != "PEDIDO" &&
-            proceso != "MOVIMIENTO")
+            proceso != "MOVIMIENTO" &&
+            proceso != "FACTURA_SERVICIO")
         {
             throw new ArgumentException(
                 "El proceso no está permitido.");
@@ -230,7 +231,9 @@ public class GoogleDriveService : IGoogleDriveService
             "GARANTIA" => "GAR",
             "PEDIDO" => "PED",
             "MOVIMIENTO" => "MOV",
-            _ => throw new InvalidOperationException()
+            "FACTURA_SERVICIO" => "FAC",
+            _ => throw new InvalidOperationException(
+                $"No existe prefijo para el proceso {proceso}.")
         };
 
         var carpetaRegistro = $"{prefijo}-{idRegistro}";

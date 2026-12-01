@@ -608,6 +608,7 @@
     // CONSULTAR DOCUMENTOS REGISTRADOS
     // ==========================================
 
+
     private async Task CargarDocumentosAsync()
     {
         if (!IdRegistro.HasValue || IdRegistro.Value <= 0)
@@ -627,8 +628,15 @@
 
             _documentos = resultado.ToList();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Console.Error.WriteLine(
+                $"ERROR CONSULTANDO DOCUMENTOS | " +
+                $"Proceso={Proceso} | " +
+                $"IdRegistro={IdRegistro}");
+
+            Console.Error.WriteLine(ex.ToString());
+
             _error = "No se pudieron consultar los documentos.";
         }
         finally
@@ -756,9 +764,13 @@
             // 5. IDENTIFICAR TIPO DE DOCUMENTO
             // ==========================================
 
-            var tipoDocumento = extension == ".pdf"
-                ? "OTRO"
-                : "FOTO";
+
+            var tipoDocumento = Proceso == "FACTURA_SERVICIO"
+                ? "FACTURA"
+                : extension == ".pdf"
+                    ? "OTRO"
+                    : "FOTO";
+
 
             var temporal = new ArchivoTemporal
             {
@@ -892,18 +904,26 @@
 
                     exitosos++;
                 }
+
                 catch (Exception ex)
                 {
                     fallidos++;
 
-                    // Mensaje sin datos sensibles
-                    _error =
-                        $"No se pudo guardar {pendiente.Nombre}. " +
-                        "Revisa el registro de errores.";
-
+                    // Registrar la excepción completa en el servidor.
                     Console.Error.WriteLine(
-                        $"Error al subir documento: {ex.GetType().Name}");
+                        $"ERROR SUBIDA DOCUMENTO | " +
+                        $"Proceso={Proceso} | " +
+                        $"IdRegistro={IdRegistro} | " +
+                        $"Archivo={pendiente.Nombre}");
+
+                    Console.Error.WriteLine(ex.ToString());
+
+                    // Mensaje seguro para el usuario.
+                    _error = "No se pudo subir el documento. " +
+                             "Revisa el registro del servidor.";
+
                 }
+
             }
 
             // Actualizar los documentos registrados

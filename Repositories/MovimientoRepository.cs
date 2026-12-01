@@ -19,6 +19,7 @@ namespace HsqvLogistica.Repositories
         // ==========================================
         // LISTADO DE MOVIMIENTOS - KARDEX
         // ==========================================
+
         public async Task<MovimientoPagedResultDto> SearchAsync(
             MovimientoFilterDto filter,
             CancellationToken cancellationToken)
@@ -30,14 +31,16 @@ namespace HsqvLogistica.Repositories
                 .AsNoTracking()
                 .AsQueryable();
 
-            // Filtro por tipo de movimiento
+            // ==========================================
+            // 1. FILTROS
+            // ==========================================
+
             if (!string.IsNullOrEmpty(filter.Tipo))
             {
                 query = query.Where(x =>
                     x.IdMotivoNavigation!.TipoMov == filter.Tipo);
             }
 
-            // Filtro por cliente
             if (!string.IsNullOrEmpty(filter.Cliente))
             {
                 query = query.Where(x =>
@@ -45,27 +48,38 @@ namespace HsqvLogistica.Repositories
                     x.Cliente.Contains(filter.Cliente));
             }
 
-            // Fecha desde
             if (filter.FechaDesde.HasValue)
             {
                 query = query.Where(x =>
                     x.Fecha >= filter.FechaDesde);
             }
 
-            // Fecha hasta
             if (filter.FechaHasta.HasValue)
             {
                 query = query.Where(x =>
                     x.Fecha <= filter.FechaHasta);
             }
 
+            // ==========================================
+            // 2. TOTAL DE REGISTROS
+            // ==========================================
+
             var total = await query.CountAsync(cancellationToken);
 
-            // Evitar OFFSET negativo
+            // ==========================================
+            // 3. PAGINACIÓN
+            // ==========================================
+
             int page = Math.Max(0, filter.Page);
-            int pageSize = filter.PageSize > 0 ? filter.PageSize : 10;
+            int pageSize = filter.PageSize > 0
+                ? filter.PageSize
+                : 10;
 
             int skip = page * pageSize;
+
+            // ==========================================
+            // 4. CONSULTAR MOVIMIENTOS Y FACTURAS
+            // ==========================================
 
             var items = await query
                 .OrderByDescending(x => x.Id)
@@ -73,6 +87,7 @@ namespace HsqvLogistica.Repositories
                 .Take(pageSize)
                 .Select(x => new MovimientoDto
                 {
+                    // Datos existentes
                     Id = x.Id,
                     IdPedido = x.IdPedido,
                     IdMotivo = x.IdMotivo ?? 0,
@@ -83,11 +98,41 @@ namespace HsqvLogistica.Repositories
                     Activo = x.Activo,
                     Motivo = x.IdMotivoNavigation!.Descripcion,
                     Tipo = x.IdMotivoNavigation!.TipoMov,
+
+                    // Costo del servicio
                     CostoServicio = x.CostoServicio,
                     Moneda = x.Moneda,
-                    EstadoFacturacion = x.EstadoFacturacion
+                    EstadoFacturacion = x.EstadoFacturacion,
+
+                    // ======================================
+                    // FACTURA RELACIONADA
+                    // ======================================
+
+                    IdFactura = context.FacturaServicioDetalles
+                        .Where(d =>
+                            d.CodOperacion == "KAR" &&
+                            d.IdOperacion == x.Id &&
+                            d.Activo &&
+                            d.IdFacturaNavigation.Estado == "R")
+                        .OrderByDescending(d => d.IdFactura)
+                        .Select(d => (int?)d.IdFactura)
+                        .FirstOrDefault(),
+
+                    NroFactura = context.FacturaServicioDetalles
+                        .Where(d =>
+                            d.CodOperacion == "KAR" &&
+                            d.IdOperacion == x.Id &&
+                            d.Activo &&
+                            d.IdFacturaNavigation.Estado == "R")
+                        .OrderByDescending(d => d.IdFactura)
+                        .Select(d => d.IdFacturaNavigation.NroFactura)
+                        .FirstOrDefault()
                 })
                 .ToListAsync(cancellationToken);
+
+            // ==========================================
+            // 5. RETORNAR RESULTADOS
+            // ==========================================
 
             return new MovimientoPagedResultDto
             {

@@ -84,6 +84,7 @@ public class GarantiaRepository : IGarantiaRepository
         return (items, total);
     }
 
+
     // ==========================================
     // REGISTRAR GARANTIA
     // ==========================================
@@ -110,6 +111,44 @@ public class GarantiaRepository : IGarantiaRepository
         await _context.SaveChangesAsync();
     }
 
+
+    public async Task<Dictionary<int, (int IdFactura, string NroFactura)>>
+        ObtenerFacturasPorGarantiasAsync(List<int> idsGarantias)
+    {
+        if (idsGarantias == null || idsGarantias.Count == 0)
+            return new();
+
+        var facturas = await _context.FacturaServicioDetalles
+            .AsNoTracking()
+            .Where(d =>
+                d.CodOperacion == "GAR" &&
+                idsGarantias.Contains(d.IdOperacion) &&
+                d.Activo &&
+                d.IdFacturaNavigation.Estado == "R")
+            .Select(d => new
+            {
+                d.IdOperacion,
+                d.IdFactura,
+                d.IdFacturaNavigation.NroFactura
+            })
+            .ToListAsync();
+
+        return facturas
+            .GroupBy(x => x.IdOperacion)
+            .ToDictionary(
+                grupo => grupo.Key,
+                grupo =>
+                {
+                    var factura = grupo
+                        .OrderByDescending(x => x.IdFactura)
+                        .First();
+
+                    return (
+                        factura.IdFactura,
+                        factura.NroFactura
+                    );
+                });
+    }
 
     // ==========================================
     // OBTENER GARANTIA PARA ACTUALIZACION

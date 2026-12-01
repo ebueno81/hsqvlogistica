@@ -28,4 +28,7 @@ public interface IFacturaServicioService
 
     Task<List<OperacionFacturableDto>> BuscarOperacionesAsync(BuscarOperacionFacturableDto filtro);
 
+    Task<bool> ActualizarEstadoPagoAsync(int idFactura, string estadoPago);
+
+
 }
