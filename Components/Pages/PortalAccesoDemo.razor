@@ -1,0 +1,114 @@
+@page "/portal-acceso-demo"
+@rendermode InteractiveServer
+@using MudBlazor
+@inject NavigationManager Navigation
+
+<PageTitle>Portal de Aplicaciones | Husqvarna</PageTitle>
+
+<!-- Demostración sin autenticación. Imágenes alojadas en wwwroot. -->
+<div style="min-height:100vh; background:linear-gradient(145deg,#eaf3ff 0%,#f9fbff 56%,#e5f0ff 100%); padding:30px 16px 42px; position:relative; overflow:hidden;">
+
+    <!-- Detalles decorativos implementados solo con estilos en línea -->
+    <div style="position:absolute; top:-170px; left:-170px; width:420px; height:340px; background:linear-gradient(135deg,#082f60,#1674cb); transform:rotate(-18deg); border-radius:65px; opacity:.94; pointer-events:none;"></div>
+    <div style="position:absolute; bottom:-200px; right:-100px; width:500px; height:320px; border-radius:50%; background:#c7dffd; opacity:.35; pointer-events:none;"></div>
+
+    <MudContainer MaxWidth="MaxWidth.Large" Style="position:relative; z-index:1;">
+        <!-- Cabecera -->
+        <div style="text-align:center; padding:18px 0 34px;">
+            <MudText Typo="Typo.h3" Style="font-weight:900; color:#123a67; letter-spacing:2px; line-height:1.15;">
+                HUSQVARNA
+            </MudText>
+            <MudText Typo="Typo.h6" Style="color:#62748d; margin-top:5px; font-weight:400;">
+                Portal de Aplicaciones
+            </MudText>
+            <MudText Typo="Typo.h5" Style="color:#152743; font-weight:800; margin-top:33px; line-height:1.4;">
+                Selecciona el área donde deseas trabajar
+            </MudText>
+            <div style="width:94px; height:5px; background:#1785e9; border-radius:8px; margin:16px auto 0;"></div>
+        </div>
+
+        <!-- Tarjetas: 2 columnas en escritorio y 1 en móviles -->
+        <MudGrid Spacing="4" Justify="Justify.Center">
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="8" Style="overflow:hidden; border-radius:22px; height:100%; background:rgba(255,255,255,.97); box-shadow:0 14px 34px rgba(16,54,101,.16);">
+                    <div style="height:205px; overflow:hidden; background:#dae6f4;">
+                        <img src="/images/portal/marketing.webp"
+                             alt="Artículos promocionales de Marketing"
+                             style="height:100%; width:100%; display:block; object-fit:cover;" />
+                    </div>
+                    <div style="padding:28px 28px 30px;">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                            <MudPaper Elevation="2" Style="width:72px; height:72px; min-width:72px; border-radius:18px; background:#f4f9ff; display:flex; align-items:center; justify-content:center;">
+                                <MudIcon Icon="@Icons.Material.Filled.ShoppingCart" Size="Size.Large" Style="color:#1259a2;" />
+                            </MudPaper>
+                            <div style="border-left:2px solid #ced9e8; padding-left:18px; min-height:68px; display:flex; flex-direction:column; justify-content:center;">
+                                <MudText Typo="Typo.h5" Style="font-weight:800; color:#152743;">Marketing</MudText>
+                                <MudText Typo="Typo.body1" Style="color:#65738b; margin-top:3px;">Pedidos de artículos promocionales</MudText>
+                            </div>
+                        </MudStack>
+                        <MudButton FullWidth="true"
+                                   Size="Size.Large"
+                                   Variant="Variant.Filled"
+                                   EndIcon="@Icons.Material.Filled.ArrowForward"
+                                   OnClick="AbrirMarketing"
+                                   Style="margin-top:28px; padding:14px 10px; border-radius:12px; background:linear-gradient(105deg,#1782e1,#10448a); color:white; font-size:16px; font-weight:700; text-transform:none;">
+                            Ingresar a Marketing
+                        </MudButton>
+                    </div>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="8" Style="overflow:hidden; border-radius:22px; height:100%; background:rgba(255,255,255,.97); box-shadow:0 14px 34px rgba(16,54,101,.16);">
+                    <div style="height:205px; overflow:hidden; background:#dae6f4;">
+                        <img src="/images/portal/logistica.webp"
+                             alt="Almacén de Logística"
+                             style="height:100%; width:100%; display:block; object-fit:cover;" />
+                    </div>
+                    <div style="padding:28px 28px 30px;">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                            <MudPaper Elevation="2" Style="width:72px; height:72px; min-width:72px; border-radius:18px; background:#f4f9ff; display:flex; align-items:center; justify-content:center;">
+                                <MudIcon Icon="@Icons.Material.Filled.Warehouse" Size="Size.Large" Style="color:#1259a2;" />
+                            </MudPaper>
+                            <div style="border-left:2px solid #ced9e8; padding-left:18px; min-height:68px; display:flex; flex-direction:column; justify-content:center;">
+                                <MudText Typo="Typo.h5" Style="font-weight:800; color:#152743;">Logística</MudText>
+                                <MudText Typo="Typo.body1" Style="color:#65738b; margin-top:3px;">Garantías, Kardex y reportes</MudText>
+                            </div>
+                        </MudStack>
+                        <MudButton FullWidth="true"
+                                   Size="Size.Large"
+                                   Variant="Variant.Filled"
+                                   EndIcon="@Icons.Material.Filled.ArrowForward"
+                                   OnClick="AbrirLogistica"
+                                   Style="margin-top:28px; padding:14px 10px; border-radius:12px; background:linear-gradient(105deg,#1782e1,#10448a); color:white; font-size:16px; font-weight:700; text-transform:none;">
+                            Ingresar a Logística
+                        </MudButton>
+                    </div>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <MudStack Row="true" Justify="Justify.Center" AlignItems="AlignItems.Center" Spacing="2" Style="margin-top:34px; text-align:center; flex-wrap:wrap;">
+            <MudIcon Icon="@Icons.Material.Filled.Info" Style="color:#1259a2;" />
+            <MudText Typo="Typo.body2" Style="color:#51647d;">
+                Si tienes acceso a ambas plataformas, selecciona el área con la que deseas trabajar.
+            </MudText>
+        </MudStack>
+        <MudText Typo="Typo.caption" Align="Align.Center" Style="color:#7c8da4; margin-top:18px;">
+            Husqvarna Perú · Portal de Aplicaciones
+        </MudText>
+    </MudContainer>
+</div>
+
+@code {
+    // En la migración a Marketing, reemplazar por la ruta REAL de su login.
+    // Evitar apuntar a la misma URL que contenga el selector, para no formar un bucle.
+    private const string UrlMarketing = "https://mer.fastdye.pe";
+    private const string UrlLogistica = "https://logistica.somee.com";
+
+    private void AbrirMarketing() =>
+        Navigation.NavigateTo(UrlMarketing, forceLoad: true);
+
+    private void AbrirLogistica() =>
+        Navigation.NavigateTo(UrlLogistica, forceLoad: true);
+}
