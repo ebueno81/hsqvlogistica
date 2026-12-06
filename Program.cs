@@ -1,4 +1,5 @@
 ﻿using HsqvLogistica.Components;
+using HsqvLogistica.Controllers.Integraciones;
 using HsqvLogistica.Data;
 using HsqvLogistica.Integrations.Auth;
 using HsqvLogistica.Integrations.Clients;
@@ -20,6 +21,12 @@ using System.Security.Cryptography;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddScoped<MarketingApiKeyFilter>();
+
+builder.Services.AddScoped<
+    IUsuarioIntegracionService,
+    UsuarioIntegracionService>();
 
 // ==========================================================
 // 1. INTERFAZ: BLAZOR Y MUDBLAZOR

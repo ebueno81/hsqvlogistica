@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace HsqvLogistica.Models.Entities.Store;
+﻿namespace HsqvLogistica.Models.Entities.Store;
 
 public partial class Usuario
 {
@@ -18,6 +15,10 @@ public partial class Usuario
     public int? IdTipo { get; set; }
 
     public bool? Activo { get; set; }
+
+    public int? IdUsuarioMarketing { get; set; }
+
+    public DateTime? FechaSincronizacion { get; set; }
 
     public virtual TipoUsuario? IdTipoNavigation { get; set; }
 }

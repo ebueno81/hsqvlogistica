@@ -1,10 +1,7 @@
-﻿using DocumentFormat.OpenXml.Office2010.Excel;
-using HsqvLogistica.Mappers;
+﻿using HsqvLogistica.Mappers;
 using HsqvLogistica.Models.DTOs.Usuarios;
-using HsqvLogistica.Repositories;
 using HsqvLogistica.Repositories.Interfaces;
 using HsqvLogistica.Services.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace HsqvLogistica.Services;
 

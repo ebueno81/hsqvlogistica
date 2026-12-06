@@ -526,6 +526,60 @@ public partial class StoreDbContext : DbContext
             entity.HasOne(d => d.IdTipoNavigation).WithMany(p => p.Usuarios)
                 .HasForeignKey(d => d.IdTipo)
                 .HasConstraintName("FK_Usuario_TipoUsuario");
+
+
+            modelBuilder.Entity<Usuario>(entity =>
+            {
+                // ==========================================
+                // CONFIGURACIÓN ACTUAL
+                // ==========================================
+
+                entity.HasKey(e => e.Id)
+                    .HasName("PK__Usuario__3214EC070FA055A8");
+
+                entity.ToTable("Usuario");
+
+                entity.Property(e => e.Clave)
+                    .HasMaxLength(10)
+                    .IsUnicode(false);
+
+                entity.Property(e => e.Correo)
+                    .HasMaxLength(50);
+
+                entity.Property(e => e.Nombres)
+                    .HasMaxLength(100);
+
+                entity.Property(e => e.Usuario1)
+                    .HasMaxLength(20)
+                    .IsUnicode(false)
+                    .HasColumnName("Usuario");
+
+                entity.HasOne(d => d.IdTipoNavigation)
+                    .WithMany(p => p.Usuarios)
+                    .HasForeignKey(d => d.IdTipo)
+                    .HasConstraintName("FK_Usuario_TipoUsuario");
+
+                // ==========================================
+                // INTEGRACIÓN MARKETING → LOGÍSTICA
+                // ==========================================
+
+                // Identificador del usuario de Marketing.
+                // NULL significa que no está vinculado a MER.
+                entity.Property(e => e.IdUsuarioMarketing)
+                    .HasColumnType("int");
+
+                // Última sincronización desde Marketing.
+                entity.Property(e => e.FechaSincronizacion)
+                    .HasColumnType("datetime2");
+
+                // Un usuario de Marketing no puede estar
+                // vinculado a dos cuentas de Logística.
+                entity.HasIndex(e => e.IdUsuarioMarketing)
+                    .IsUnique()
+                    .HasDatabaseName("UX_Usuario_IdUsuarioMarketing")
+                    .HasFilter("[IdUsuarioMarketing] IS NOT NULL");
+            });
+
         });
 
         OnModelCreatingPartial(modelBuilder);
